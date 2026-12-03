@@ -8,4 +8,6 @@ data.sqlite*
 
 data/
 .env.*
+
+.env*
 !.env.example
