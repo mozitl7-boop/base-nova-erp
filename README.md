@@ -1,6 +1,6 @@
 # BASE NOVA ERP 4.0 | Administración empresarial
 
-Software interno para una empresa de servicios TI para PyMEs. Edición para Vercel y Supabase con ejecución local conectada a PostgreSQL. Sin SQLite, datos ficticios ni modo demo.
+Software interno para una empresa de servicios TI para PyMEs. Edición para Vercel y Supabase con ejecución local conectada a PostgreSQL. No usa SQLite ni datos ficticios en los módulos operativos; los escenarios de práctica se guardan aparte y se identifican como simulados.
 
 ## Cobertura de la materia
 
@@ -13,7 +13,7 @@ Software interno para una empresa de servicios TI para PyMEs. Edición para Verc
 
 ## Actualizar una instalación existente
 
-1. Respalda Supabase (estructura y datos). Prueba en una instancia de ensayo antes de producción. Si ya ejecutaste `supabase/migracion_v3.sql`, ejecuta únicamente `supabase/migracion_v4.sql` en SQL Editor. Si vienes de una versión anterior, primero revisa `migracion_roles_simplificados.sql` y aplica `migracion_v3.sql` si falta. No ejecutes `schema.sql` sobre una base existente.
+1. Respalda Supabase (estructura y datos). Prueba en una instancia de ensayo antes de producción. Si ya ejecutaste `supabase/migracion_v4.sql`, ejecuta `supabase/migracion_v5.sql` en SQL Editor. Si solo tienes v3, aplica v4 y después v5. Si vienes de una versión anterior, primero revisa `migracion_roles_simplificados.sql` y aplica en orden las migraciones faltantes v3, v4 y v5. No ejecutes `schema.sql` sobre una base existente.
 2. Descomprime y reemplaza los archivos de tu repositorio por el contenido del ZIP. Conserva tus variables de entorno privadas. No subas `.env` a Git. No borres las tablas de Supabase.
 3. En Vercel importa el repositorio o actualiza el proyecto existente. Usa Node.js 22.x, Framework Preset Other, sin comando de compilación y Output Directory `public` (configuración incluida en `vercel.json`).
 4. Configura `DATABASE_URL` (cadena PostgreSQL del pooler de Supabase; para serverless se recomienda Transaction pooler puerto 6543) y `JWT_SECRET` (secreto aleatorio de al menos 24 caracteres). No publiques estos valores. Reutiliza tu secreto seguro si deseas conservar sesiones.
@@ -26,6 +26,7 @@ En una base vacía ejecuta, en este orden:
 1. `supabase/schema.sql`
 2. `supabase/migracion_v3.sql`
 3. `supabase/migracion_v4.sql`
+4. `supabase/migracion_v5.sql`
 
 Después copia `.env.example` a `.env` (privado), define las variables de conexión y `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (mínimo 12 caracteres), ejecuta `npm ci` y `npm run seed`. El seed crea roles Admin/Equipo, un administrador si no hay usuarios y un catálogo inicial editable si no hay servicios. No crea clientes ni datos de demostración. No restablece contraseñas existentes.
 
@@ -46,6 +47,8 @@ Abre http://localhost:3000. `npm start` ejecuta sin recarga. Usa una base de ens
 - Una compra puede asignarse a proyecto o campaña (o ser general). Sólo al confirmar un pago completo se crea el egreso correspondiente en `gastos_proyecto`, dentro de la misma transacción. Si se revierte el registro, se retira el egreso y se conserva bitácora. No registrar el mismo gasto a mano. No hay pago parcial de compras/nómina; para compromisos separados registra partidas distintas. Los cobros de clientes sí permiten parcialidades.
 - Nómina administrativa: base + bonos − deducciones capturados; no calcula impuestos, cuotas, prestaciones ni CFDI. El salario mensual del expediente es referencia, no egreso automático. Los costos de horas por proyecto son imputaciones; no se suman al flujo de efectivo.
 - Marketing registra atribución manual de un prospecto a una campaña; ventas = cotizaciones aceptadas relacionadas, no utilidad ni cobros. No publica anuncios ni se conecta a redes sociales.
+- En la ficha de un proyecto, **Simular actividades del menú** agrega 20 tareas identificadas como simulación: alta y validación del cliente, cotización y aprobación, presupuesto, hitos y registro de pagos reales, catálogo, conteo físico de insumos, existencias y mínimos, platillos agotados, promociones, publicación, QR y entrega. Se pueden agregar a un proyecto existente incluso si ya tiene otras tareas, pero no duplicar la simulación; cuentan para su avance ponderado. Son actividades pendientes, no crean registros comerciales ni financieros ni inventan existencias. El inventario se captura en el panel administrativo del menú, no en BASE NOVA.
+- **Generar datos simulados** crea en la pestaña Escenario simulado una ficha de cliente, cotización, pagos hipotéticos y cantidades de inventario de ejemplo. Se guardan únicamente en `simulaciones_proyecto`, no crean ni alteran clientes, cotizaciones o pagos reales y no afectan reportes. Los pagos se marcan no recibidos; las existencias son ficticias y deben reemplazarse con conteo físico. Si existe una cotización ligada al proyecto, se usa solo como referencia; de otro modo se muestra un importe ilustrativo de MXN 15,000. Requiere aplicar `migracion_v5.sql`.
 - Los servicios son intangibles: no se añadió un almacén de productos físicos. Los recursos digitales conservan su control de renovación. Los proveedores de recursos existentes siguen como texto libre; la compra se vincula al directorio.
 - Se mantienen las restricciones del ERP anterior: sin facturación fiscal SAT, sin pasarelas bancarias, documentos por enlace y sin envío de correo automático.
 
