@@ -10,13 +10,15 @@ async function asegurarTablaSimulaciones() {
     simulacionSchemaPromise = (async () => {
       await query(`CREATE TABLE IF NOT EXISTS simulaciones_proyecto (
         id serial PRIMARY KEY,
-        proyecto_id integer NOT NULL REFERENCES proyectos(id) ON DELETE CASCADE,
+        proyecto_id integer REFERENCES proyectos(id) ON DELETE CASCADE,
         tipo text NOT NULL CHECK (tipo IN ('antojos_operativa')),
         datos jsonb NOT NULL,
         creado_por integer REFERENCES usuarios(id),
         creado_en timestamptz NOT NULL DEFAULT now(),
         UNIQUE (proyecto_id, tipo)
       )`);
+      await query('ALTER TABLE simulaciones_proyecto ALTER COLUMN proyecto_id DROP NOT NULL');
+      await query("CREATE UNIQUE INDEX IF NOT EXISTS idx_simulaciones_proyecto_global ON simulaciones_proyecto(tipo) WHERE proyecto_id IS NULL");
       await query('ALTER TABLE simulaciones_proyecto ENABLE ROW LEVEL SECURITY');
     })();
   }
@@ -29,7 +31,7 @@ async function asegurarTablaSimulaciones() {
 }
 
 const PLAN_MENU_DIGITAL = [
-  ['01. Cliente: dar de alta Los Antojos del Patrón y verificar sus datos de contacto', 'Registrar en BASE NOVA solo datos confirmados; completar o validar la información fiscal y de contacto con el cliente, sin inventarla.', 2],
+  ['01. Cliente: dar de alta Los Antojos del Patrón y verificar sus datos de contacto', 'Registrar solo datos confirmados; completar o validar la información fiscal y de contacto con el cliente, sin inventarla.', 2],
   ['02. Descubrimiento: confirmar alcance, responsables, canales y criterios de aceptación', 'Acordar menú público, administración de catálogo e inventario, promociones, QR y enlace de pedidos por WhatsApp.', 2],
   ['03. Cotización: preparar propuesta desglosada para el alcance aprobado', 'Usar servicios, costos y precios autorizados de BASE NOVA; no inventar importes ni confundir precios de platillos con el precio del proyecto.', 3],
   ['04. Venta: enviar cotización y registrar aprobación o cambios del cliente', 'Conservar el historial comercial y verificar que el proyecto existente corresponda a la cotización aceptada; no duplicar cliente o proyecto.', 2],
@@ -50,6 +52,49 @@ const PLAN_MENU_DIGITAL = [
   ['19. Entrega: generar y probar el QR y documentar la operación del panel', 'Generar el QR desde la URL pública final; explicar cómo actualizar productos, existencias, agotados y promociones.', 1],
   ['20. Cierre: obtener aceptación, resolver pendientes y conciliar proyecto', 'Registrar aceptación y pendientes; conciliar pagos reales, gastos y saldo antes de cerrar el proyecto en BASE NOVA.', 2],
 ];
+
+function construirDatosSimulados(cliente, cotizacion, lineas) {
+  const monto = Number(cotizacion?.total) > 0 ? Number(cotizacion.total) : 15000;
+  return {
+    simulado: true,
+    aviso: 'Escenario ficticio para práctica. No representa registros contables, pagos recibidos ni existencias físicas.',
+    cliente: {
+      nombre_negocio: cliente?.nombre_negocio || 'Los Antojos del Patrón',
+      nombre_responsable: cliente?.nombre_responsable || 'Por confirmar',
+      telefono: cliente?.telefono || '+52 222 105 0793',
+      correo: cliente?.correo || null,
+      tipo_negocio: cliente?.tipo_negocio || 'Restaurante',
+      estado: 'activo'
+    },
+    cotizacion: {
+      estado: 'borrador',
+      total_mxn: monto,
+      fuente_monto: Number(cotizacion?.total) > 0 ? `Referencia de cotización #${cotizacion.id}.` : 'Importe base de MXN 15,000.',
+      conceptos: lineas.length ? lineas : [
+        { servicio_nombre: 'Configuración de menú digital', cantidad: 1, precio_unitario: 8500, subtotal: 8500 },
+        { servicio_nombre: 'Catálogo, inventario, promociones y QR', cantidad: 1, precio_unitario: 6500, subtotal: 6500 }
+      ]
+    },
+    pagos: [
+      { concepto: 'Anticipo (50%)', monto_mxn: Math.round(monto * 50) / 100, estado: 'Pendiente' },
+      { concepto: 'Pago contra entrega (saldo)', monto_mxn: monto - Math.round(monto * 50) / 100, estado: 'Pendiente' }
+    ],
+    inventario: [
+      { insumo: 'Huevo', cantidad: 120, unidad: 'piezas', minimo: 24 },
+      { insumo: 'Pechuga de pollo', cantidad: 8, unidad: 'kg', minimo: 2 },
+      { insumo: 'Frijol', cantidad: 6, unidad: 'kg', minimo: 1.5 },
+      { insumo: 'Quesillo', cantidad: 4, unidad: 'kg', minimo: 1 },
+      { insumo: 'Aguacate', cantidad: 18, unidad: 'piezas', minimo: 4 },
+      { insumo: 'Jitomate', cantidad: 8, unidad: 'kg', minimo: 2 }
+    ].map(insumo => ({ ...insumo, estado: 'Disponible' })),
+    actividades: PLAN_MENU_DIGITAL.map(([nombre, descripcion, peso]) => ({
+      nombre,
+      descripcion,
+      peso,
+      estado: 'pendiente'
+    }))
+  };
+}
 
 // Avance ponderado: pendiente 0%, en proceso 50%, completada 100%.
 // No se guarda en la tabla proyectos: se calcula siempre al vuelo para que nunca quede desactualizado.
@@ -81,13 +126,31 @@ router.get('/', async (req, res) => {
 router.get('/simulaciones/operativas', async (req, res) => {
   try {
     await asegurarTablaSimulaciones();
-    const { rows } = await query(`SELECT s.proyecto_id, s.datos, s.creado_en, c.nombre_negocio AS proyecto_cliente
+    const { rows } = await query(`SELECT s.id AS simulacion_id, s.proyecto_id, s.datos, s.creado_en,
+        COALESCE(c.nombre_negocio, s.datos #>> '{cliente,nombre_negocio}') AS proyecto_cliente
       FROM simulaciones_proyecto s
-      JOIN proyectos p ON p.id=s.proyecto_id
+      LEFT JOIN proyectos p ON p.id=s.proyecto_id
       LEFT JOIN clientes c ON c.id=p.cliente_id
       WHERE s.tipo=$1 ORDER BY s.creado_en DESC`, [TIPO_SIMULACION_OPERATIVA]);
     res.json(rows);
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.post('/simulacion-antojos', async (req, res) => {
+  try {
+    await asegurarTablaSimulaciones();
+    const resultado = await withTransaction(async c => {
+      const existente = (await c.query('SELECT id, datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id IS NULL AND tipo=$1', [TIPO_SIMULACION_OPERATIVA])).rows[0];
+      if (existente) return { ...existente, proyecto_id: null, creado: false, tareas_creadas: 0 };
+
+      const datos = construirDatosSimulados(null, null, []);
+      const creado = (await c.query(`INSERT INTO simulaciones_proyecto(proyecto_id,tipo,datos,creado_por)
+        VALUES (NULL,$1,$2,$3) RETURNING id,proyecto_id,datos,creado_en`, [TIPO_SIMULACION_OPERATIVA, datos, req.usuario.id])).rows[0];
+      await registrar(c, req.usuario.id, 'proyectos', 'crear', null, 'Datos de proyecto de Los Antojos del Patrón generados');
+      return { ...creado, creado: true, tareas_creadas: datos.actividades.length };
+    });
+    res.status(resultado.creado ? 201 : 200).json(resultado);
+  } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
 router.get('/:id', async (req, res) => {
@@ -143,14 +206,14 @@ router.post('/:id/simulacion-operativa', async (req, res) => {
       if (proyecto.estado === 'cancelado') throw new Error('No se puede simular un proyecto cancelado');
 
       const existente = (await c.query('SELECT datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id=$1 AND tipo=$2', [proyectoId, TIPO_SIMULACION_OPERATIVA])).rows[0];
-      const tareasSimuladas = (await c.query("SELECT id FROM tareas WHERE proyecto_id=$1 AND nombre LIKE 'SIMULACIÓN ·%' LIMIT 1", [proyectoId])).rows;
+      const tareasSimuladas = (await c.query("SELECT id FROM tareas WHERE proyecto_id=$1 AND (nombre LIKE 'SIMULACIÓN ·%' OR nombre=$2) LIMIT 1", [proyectoId, PLAN_MENU_DIGITAL[0][0]])).rows;
       let tareasCreadas = 0;
       if (!tareasSimuladas.length) {
         for (const [nombre, descripcion, peso] of PLAN_MENU_DIGITAL) {
-          await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,estado,peso) VALUES ($1,$2,$3,$4,'media','pendiente',$5)", ['SIMULACIÓN · ' + nombre, descripcion, proyectoId, proyecto.responsable_id, peso]);
+          await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,estado,peso) VALUES ($1,$2,$3,$4,'media','pendiente',$5)", [nombre, descripcion, proyectoId, proyecto.responsable_id, peso]);
           tareasCreadas++;
         }
-        await registrar(c, req.usuario.id, 'proyectos', 'plan', proyectoId, '20 actividades simuladas del proyecto de menú generadas');
+        await registrar(c, req.usuario.id, 'proyectos', 'plan', proyectoId, '20 actividades del proyecto de menú generadas');
       }
       if (existente) return { ...existente, creado: false, tareas_creadas: tareasCreadas };
 
@@ -163,43 +226,10 @@ router.post('/:id/simulacion-operativa', async (req, res) => {
             FROM cotizacion_detalle cd JOIN servicios s ON s.id=cd.servicio_id
             WHERE cd.cotizacion_id=$1 ORDER BY cd.id`, [cotizacion.id])).rows
         : [];
-      const monto = Number(cotizacion?.total) > 0 ? Number(cotizacion.total) : 15000;
-      const datos = {
-        simulado: true,
-        aviso: 'Escenario ficticio para práctica. No representa registros contables, pagos recibidos ni existencias físicas.',
-        cliente: {
-          nombre_negocio: cliente?.nombre_negocio || 'Los Antojos del Patrón',
-          nombre_responsable: cliente?.nombre_responsable || 'Por confirmar',
-          telefono: cliente?.telefono || '+52 222 105 0793',
-          correo: cliente?.correo || null,
-          tipo_negocio: cliente?.tipo_negocio || 'Restaurante',
-          estado: 'SIMULADO'
-        },
-        cotizacion: {
-          estado: 'BORRADOR SIMULADO',
-          total_mxn: monto,
-          fuente_monto: Number(cotizacion?.total) > 0 ? `Referencia de cotización #${cotizacion.id}; no se modifica ni se duplica.` : 'Importe ilustrativo de MXN 15,000; requiere cotización real antes de ofrecerse.',
-          conceptos: lineas.length ? lineas : [
-            { servicio_nombre: 'Configuración de menú digital', cantidad: 1, precio_unitario: 8500, subtotal: 8500 },
-            { servicio_nombre: 'Catálogo, inventario, promociones y QR', cantidad: 1, precio_unitario: 6500, subtotal: 6500 }
-          ]
-        },
-        pagos: [
-          { concepto: 'Anticipo supuesto (50%)', monto_mxn: Math.round(monto * 50) / 100, estado: 'SIMULADO · NO RECIBIDO' },
-          { concepto: 'Pago contra entrega (saldo)', monto_mxn: monto - Math.round(monto * 50) / 100, estado: 'SIMULADO · NO RECIBIDO' }
-        ],
-        inventario: [
-          { insumo: 'Huevo', cantidad: 120, unidad: 'piezas', minimo: 24 },
-          { insumo: 'Pechuga de pollo', cantidad: 8, unidad: 'kg', minimo: 2 },
-          { insumo: 'Frijol', cantidad: 6, unidad: 'kg', minimo: 1.5 },
-          { insumo: 'Quesillo', cantidad: 4, unidad: 'kg', minimo: 1 },
-          { insumo: 'Aguacate', cantidad: 18, unidad: 'piezas', minimo: 4 },
-          { insumo: 'Jitomate', cantidad: 8, unidad: 'kg', minimo: 2 }
-        ].map(insumo => ({ ...insumo, estado: 'SIMULADO · VALIDAR CON CONTEO FÍSICO' }))
-      };
+      const datos = construirDatosSimulados(cliente, cotizacion, lineas);
       const creado = (await c.query(`INSERT INTO simulaciones_proyecto(proyecto_id,tipo,datos,creado_por)
-        VALUES ($1,$2,$3,$4) RETURNING datos,creado_en`, [proyectoId, TIPO_SIMULACION_OPERATIVA, datos, req.usuario.id])).rows[0];
-      await registrar(c, req.usuario.id, 'proyectos', 'simulacion', proyectoId, 'Escenario operativo simulado de Los Antojos del Patrón generado');
+        VALUES ($1,$2,$3,$4) RETURNING id,proyecto_id,datos,creado_en`, [proyectoId, TIPO_SIMULACION_OPERATIVA, datos, req.usuario.id])).rows[0];
+      await registrar(c, req.usuario.id, 'proyectos', 'crear', proyectoId, 'Datos de proyecto de Los Antojos del Patrón generados');
       return { ...creado, creado: true, tareas_creadas: tareasCreadas };
     });
     res.status(resultado.creado ? 201 : 200).json(resultado);
@@ -254,7 +284,7 @@ router.post('/:id/plan',async(req,res)=>{try{
     const tipo=req.body?.tipo||'estandar';
     if(!['estandar','menu_digital_simulado'].includes(tipo))throw new Error('Tipo de plan no válido');
     const tareasExistentes=tipo==='menu_digital_simulado'
-      ? await c.query("SELECT id FROM tareas WHERE proyecto_id=$1 AND nombre LIKE 'SIMULACIÓN ·%' LIMIT 1",[p.id])
+      ? await c.query("SELECT id FROM tareas WHERE proyecto_id=$1 AND (nombre LIKE 'SIMULACIÓN ·%' OR nombre=$2) LIMIT 1",[p.id,PLAN_MENU_DIGITAL[0][0]])
       : await c.query('SELECT id FROM tareas WHERE proyecto_id=$1 LIMIT 1',[p.id]);
     if(tareasExistentes.rows.length)throw new Error(tipo==='menu_digital_simulado'?'La simulación ya se agregó a este proyecto.':'El proyecto ya tiene tareas. No se duplicó el plan.');
     let tareas;
@@ -263,7 +293,7 @@ router.post('/:id/plan',async(req,res)=>{try{
       const servicios=(await c.query('SELECT ps.*,s.nombre FROM proyecto_servicios ps JOIN servicios s ON s.id=ps.servicio_id WHERE proyecto_id=$1',[p.id])).rows;
       tareas=[['Diagnóstico y alcance con el cliente','',2],['Diseño y planificación técnica','',2],...servicios.map(s=>['Implementar: '+s.nombre,'',5]),['Pruebas funcionales y seguridad básica','',3],['Capacitación y documentación','',2],['Revisión con cliente y entrega','',1]];
     }
-    for(const [nombre,descripcion,peso] of tareas)await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,estado,peso) VALUES ($1,$2,$3,$4,'media','pendiente',$5)",[tipo==='menu_digital_simulado'?'SIMULACIÓN · '+nombre:nombre,descripcion||null,p.id,p.responsable_id,peso]);
+    for(const [nombre,descripcion,peso] of tareas)await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,estado,peso) VALUES ($1,$2,$3,$4,'media','pendiente',$5)",[nombre,descripcion||null,p.id,p.responsable_id,peso]);
     await registrar(c,req.usuario.id,'proyectos','plan',p.id,tipo==='menu_digital_simulado'?'Simulación de planeación integral de menú digital generada':'Plan de trabajo inicial generado');return tareas.length;
   });res.json({tareas:n});
 }catch(e){res.status(400).json({error:e.code?'No se pudo generar el plan':e.message});}});

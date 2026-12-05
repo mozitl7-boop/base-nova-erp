@@ -790,7 +790,7 @@ async function renderFichaProyecto(cuerpo, id) {
       <button class="btn btn-sm" id="btn-nueva-tarea" style="margin-bottom:12px">+ Nueva tarea</button>
       <div class="lista-lineas">
         ${p.tareas.length ? p.tareas.map(t => `<div class="linea-item">
-          <div class="izq"><strong>${esc(t.nombre)}</strong>${t.descripcion?`<span class="sub">${esc(t.descripcion)}</span>`:''}<span class="sub">${esc(t.responsable_nombre || 'Sin asignar')} · ${etiqueta('prioridad', t.prioridad)} ${t.fecha_limite ? '· vence ' + fecha(t.fecha_limite) : ''}</span></div>
+          <div class="izq"><strong>${esc(String(t.nombre).replace(/^SIMULACIÓN · /, ''))}</strong>${t.descripcion?`<span class="sub">${esc(t.descripcion)}</span>`:''}<span class="sub">${esc(t.responsable_nombre || 'Sin asignar')} · ${etiqueta('prioridad', t.prioridad)} ${t.fecha_limite ? '· vence ' + fecha(t.fecha_limite) : ''}</span></div>
           ${selectEstado('tarea', t.estado, `data-tarea-id="${t.id}" class="sel-estado-tarea"`)}
         </div>`).join('') : '<p class="mini-nota">Sin tareas registradas. El avance del proyecto se mantendrá en 0% hasta que agregues tareas.</p>'}
       </div>`;
