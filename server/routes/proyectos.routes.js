@@ -3,6 +3,30 @@ const { query, withTransaction } = require('../db');
 const { avance, registrar, url, texto, fechaValida, id, opcion } = require('../gestion');
 const router = express.Router();
 const TIPO_SIMULACION_OPERATIVA = 'antojos_operativa';
+let simulacionSchemaPromise;
+
+async function asegurarTablaSimulaciones() {
+  if (!simulacionSchemaPromise) {
+    simulacionSchemaPromise = (async () => {
+      await query(`CREATE TABLE IF NOT EXISTS simulaciones_proyecto (
+        id serial PRIMARY KEY,
+        proyecto_id integer NOT NULL REFERENCES proyectos(id) ON DELETE CASCADE,
+        tipo text NOT NULL CHECK (tipo IN ('antojos_operativa')),
+        datos jsonb NOT NULL,
+        creado_por integer REFERENCES usuarios(id),
+        creado_en timestamptz NOT NULL DEFAULT now(),
+        UNIQUE (proyecto_id, tipo)
+      )`);
+      await query('ALTER TABLE simulaciones_proyecto ENABLE ROW LEVEL SECURITY');
+    })();
+  }
+  try {
+    await simulacionSchemaPromise;
+  } catch (err) {
+    simulacionSchemaPromise = null;
+    throw err;
+  }
+}
 
 const PLAN_MENU_DIGITAL = [
   ['01. Cliente: dar de alta Los Antojos del Patrón y verificar sus datos de contacto', 'Registrar en BASE NOVA solo datos confirmados; completar o validar la información fiscal y de contacto con el cliente, sin inventarla.', 2],
@@ -54,6 +78,18 @@ router.get('/', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+router.get('/simulaciones/operativas', async (req, res) => {
+  try {
+    await asegurarTablaSimulaciones();
+    const { rows } = await query(`SELECT s.proyecto_id, s.datos, s.creado_en, c.nombre_negocio AS proyecto_cliente
+      FROM simulaciones_proyecto s
+      JOIN proyectos p ON p.id=s.proyecto_id
+      LEFT JOIN clientes c ON c.id=p.cliente_id
+      WHERE s.tipo=$1 ORDER BY s.creado_en DESC`, [TIPO_SIMULACION_OPERATIVA]);
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const { rows: proyRows } = await query(`SELECT pr.*, c.nombre_negocio as cliente_nombre, u.nombre as responsable_nombre
@@ -90,6 +126,7 @@ router.get('/:id', async (req, res) => {
 
 router.get('/:id/simulacion-operativa', async (req, res) => {
   try {
+    await asegurarTablaSimulaciones();
     const proyectoId = id(req.params.id, true);
     const { rows } = await query('SELECT datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id=$1 AND tipo=$2', [proyectoId, TIPO_SIMULACION_OPERATIVA]);
     res.json(rows[0] || null);
@@ -98,6 +135,7 @@ router.get('/:id/simulacion-operativa', async (req, res) => {
 
 router.post('/:id/simulacion-operativa', async (req, res) => {
   try {
+    await asegurarTablaSimulaciones();
     const resultado = await withTransaction(async c => {
       const proyectoId = id(req.params.id, true);
       const proyecto = (await c.query('SELECT * FROM proyectos WHERE id=$1 FOR UPDATE', [proyectoId])).rows[0];
@@ -105,7 +143,16 @@ router.post('/:id/simulacion-operativa', async (req, res) => {
       if (proyecto.estado === 'cancelado') throw new Error('No se puede simular un proyecto cancelado');
 
       const existente = (await c.query('SELECT datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id=$1 AND tipo=$2', [proyectoId, TIPO_SIMULACION_OPERATIVA])).rows[0];
-      if (existente) return { ...existente, creado: false };
+      const tareasSimuladas = (await c.query("SELECT id FROM tareas WHERE proyecto_id=$1 AND nombre LIKE 'SIMULACIÓN ·%' LIMIT 1", [proyectoId])).rows;
+      let tareasCreadas = 0;
+      if (!tareasSimuladas.length) {
+        for (const [nombre, descripcion, peso] of PLAN_MENU_DIGITAL) {
+          await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,estado,peso) VALUES ($1,$2,$3,$4,'media','pendiente',$5)", ['SIMULACIÓN · ' + nombre, descripcion, proyectoId, proyecto.responsable_id, peso]);
+          tareasCreadas++;
+        }
+        await registrar(c, req.usuario.id, 'proyectos', 'plan', proyectoId, '20 actividades simuladas del proyecto de menú generadas');
+      }
+      if (existente) return { ...existente, creado: false, tareas_creadas: tareasCreadas };
 
       const cliente = (await c.query('SELECT * FROM clientes WHERE id=$1', [proyecto.cliente_id])).rows[0];
       const cotizacion = proyecto.cotizacion_id
@@ -153,7 +200,7 @@ router.post('/:id/simulacion-operativa', async (req, res) => {
       const creado = (await c.query(`INSERT INTO simulaciones_proyecto(proyecto_id,tipo,datos,creado_por)
         VALUES ($1,$2,$3,$4) RETURNING datos,creado_en`, [proyectoId, TIPO_SIMULACION_OPERATIVA, datos, req.usuario.id])).rows[0];
       await registrar(c, req.usuario.id, 'proyectos', 'simulacion', proyectoId, 'Escenario operativo simulado de Los Antojos del Patrón generado');
-      return { ...creado, creado: true };
+      return { ...creado, creado: true, tareas_creadas: tareasCreadas };
     });
     res.status(resultado.creado ? 201 : 200).json(resultado);
   } catch (err) { res.status(400).json({ error: err.message }); }
