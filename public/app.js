@@ -199,9 +199,11 @@ async function cargarPortal() {
   $('portal-resumen').innerHTML = `<div><small>Proyectos entregados</small><b>${datos.proyectos.length}</b></div><div><small>Servicios disponibles</small><b>${datos.servicios.length}</b></div>`;
   $('portal-proyectos').innerHTML = datos.proyectos.length ? `<div class="portal-proyectos-grid">${datos.proyectos.map(p => {
     const servicios = Array.isArray(p.servicios) ? p.servicios : [];
+    const enlaces = Array.isArray(p.enlaces) ? p.enlaces : [];
     return `<article class="portal-proyecto"><div class="portal-meta"><span>Proyecto entregado</span><time>${esc(fecha(p.fecha_entrega_estimada))}</time></div>
       <h3>${esc(p.proyecto)}</h3><p class="portal-cliente">${esc(p.cliente)}</p>
       ${servicios.length ? `<div class="portal-tags">${servicios.map(s => `<span>${esc(s)}</span>`).join('')}</div>` : ''}
+      ${enlaces.length ? `<div class="portal-enlaces">${enlaces.map(e => `<a class="btn mini" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(String(e.nombre || 'Ver sitio').replace(/^PORTAFOLIO:\s*/i, '') || 'Ver sitio')}</a>`).join('')}</div>` : ''}
       <div class="portal-precio"><span>Precio del proyecto</span><b>${MXN(p.precio)}</b></div></article>`;
   }).join('')}</div>` : vacio('Aún no hay proyectos entregados para mostrar.');
   $('portal-servicios').innerHTML = datos.servicios.length ? `<div class="portal-servicios-grid">${datos.servicios.map(s => `<article class="portal-servicio"><h3>${esc(s.servicio)}</h3>
@@ -489,7 +491,7 @@ function ficha(p, usuarios) {
         async d => { await api('PUT', `/proyectos/${p.id}/servicios/${l.id}`, d); recargar(); });
     });
     clic('[data-quitar-linea]', async b => { if (confirm('¿Quitar el servicio? Se resta su precio del total. Sus tareas se conservan.')) { await api('DELETE', `/proyectos/${p.id}/servicios/${b.dataset.quitarLinea}`); recargar(); } });
-    clic('#enlace', () => formulario('Agregar enlace', campo('Nombre', entrada('nombre', '', 'required'), true) + campo('Dirección (https://… o /ruta)', entrada('url', '', 'required'), true), async d => { await api('POST', `/proyectos/${p.id}/enlaces`, d); recargar(); }));
+    clic('#enlace', () => formulario('Agregar enlace', campo('Nombre', entrada('nombre', '', 'required'), true) + campo('Dirección (https://… o /ruta)', entrada('url', '', 'required'), true) + '<p class="ancho ayuda">Para incluir un sitio en el portafolio público, usa un nombre que empiece con PORTAFOLIO: y una URL HTTPS.</p>', async d => { await api('POST', `/proyectos/${p.id}/enlaces`, d); recargar(); }));
     clic('[data-quitar]', async b => { if (confirm('¿Quitar el enlace?')) { await api('DELETE', `/proyectos/${p.id}/enlaces/${b.dataset.quitar}`); recargar(); } });
     clic('#editar', () => formulario('Editar proyecto', campo('Nombre', entrada('nombre', p.nombre, 'required'), true) + campo('Inicio', entrada('fecha_inicio', p.fecha_inicio, 'type="date"')) + campo('Entrega', entrada('fecha_entrega_estimada', p.fecha_entrega_estimada, 'type="date"')) + campo('Precio acordado (MXN)', entrada('precio', p.precio, 'type="number" min="0" step="0.01" required')) + campo('Responsable', lista('responsable_id', [['', 'Sin asignar'], ...usuarios.filter(u => u.activo || u.id === p.responsable_id).map(u => [u.id, u.nombre])], p.responsable_id)) + campo('Notas', `<textarea name="notas" rows="4">${esc(p.notas)}</textarea>`, true) + '<p class="ancho ayuda">Si cambias el inicio, las tareas pendientes y la entrega se recorren solas.</p>',
       async d => { if (d.fecha_inicio !== (p.fecha_inicio || '') && d.fecha_entrega_estimada === (p.fecha_entrega_estimada || '')) delete d.fecha_entrega_estimada; await api('PUT', '/proyectos/' + p.id, d); recargar(); }));

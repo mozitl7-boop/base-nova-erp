@@ -79,6 +79,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--nova);outline:2px sol
 .portal-cliente{color:var(--suave);margin-top:4px}
 .portal-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .portal-tags span{padding:3px 8px;background:var(--nova-claro);color:var(--nova-osc);font-size:12px;border-radius:4px}
+.portal-enlaces{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .portal-precio{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:1px solid var(--linea);margin-top:16px;padding-top:12px}
 .portal-precio span{color:var(--suave);font-size:12px}.portal-precio b,.portal-servicio>b{font:700 22px var(--titulos);color:var(--tinta)}
 .portal-servicio{display:flex;flex-direction:column;align-items:flex-start;min-height:180px}
