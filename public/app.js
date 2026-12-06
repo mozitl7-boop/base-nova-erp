@@ -150,6 +150,21 @@ async function ir(vista, arg) {
 }
 const recargar = () => ir(...actual);
 
+function mostrarOpcionesAcceso() {
+  history.replaceState(null, '', location.pathname);
+  $('app').classList.add('oculto');
+  $('portal').classList.add('oculto');
+  $('login').classList.remove('oculto');
+  $('opciones-acceso').classList.remove('oculto');
+  $('form-login').classList.add('oculto');
+}
+
+function mostrarLoginInterno() {
+  $('opciones-acceso').classList.add('oculto');
+  $('form-login').classList.remove('oculto');
+  $('form-login input').focus();
+}
+
 function entrar() {
   $('login').classList.add('oculto'); $('app').classList.remove('oculto');
   $('usuario').textContent = usuario.nombre; $('rol').textContent = usuario.rol || '';
@@ -161,8 +176,10 @@ function cerrarSesion() {
   token = null; usuario = null;
   try { localStorage.removeItem('erp_token'); localStorage.removeItem('erp_usuario'); } catch { /* almacenamiento bloqueado */ }
   if ($('modal').open) $('modal').close();
-  $('app').classList.add('oculto'); $('login').classList.remove('oculto');
+  mostrarOpcionesAcceso();
 }
+$('mostrar-login').onclick = mostrarLoginInterno;
+$('volver-accesos').onclick = mostrarOpcionesAcceso;
 $('salir').onclick = cerrarSesion;
 $('form-login').addEventListener('submit', async e => {
   e.preventDefault(); $('login-error').textContent = '';
@@ -172,6 +189,61 @@ $('form-login').addEventListener('submit', async e => {
     try { localStorage.setItem('erp_token', token); localStorage.setItem('erp_usuario', JSON.stringify(usuario)); } catch { /* sesión solo en memoria */ }
     e.target.reset(); entrar();
   } catch (err) { $('login-error').textContent = err.message; }
+});
+
+async function cargarPortal(tokenConsulta) {
+  $('portal-error').textContent = '';
+  const respuesta = await fetch('/api/portal', { headers: { Authorization: 'Bearer ' + tokenConsulta } });
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) {
+    if (respuesta.status === 401) { try { sessionStorage.removeItem('portal_token'); } catch { /* almacenamiento bloqueado */ } }
+    throw new Error(datos.error || 'No se pudo abrir la consulta');
+  }
+  try { sessionStorage.setItem('portal_token', tokenConsulta); } catch { /* sesión solo en memoria */ }
+  $('portal-proyectos').innerHTML = tabla(['Negocio', 'Proyecto', 'Estado', 'Precio'],
+    datos.proyectos.map(p => `<tr><td><b>${esc(p.cliente)}</b></td><td>${esc(p.proyecto)}</td><td>${esc(ESTADOS[p.estado] || p.estado)}</td><td class="num">${MXN(p.precio)}</td></tr>`), 'Sin proyectos disponibles.');
+  $('portal-servicios').innerHTML = tabla(['Servicio', 'Precio'],
+    datos.servicios.map(s => `<tr><td>${esc(s.servicio)}</td><td class="num">${MXN(s.precio)}</td></tr>`), 'Sin servicios disponibles.');
+  $('portal-acceso').classList.add('oculto');
+  $('portal-resultados').classList.remove('oculto');
+}
+
+function abrirPortal() {
+  $('login').classList.add('oculto');
+  $('app').classList.add('oculto');
+  $('portal').classList.remove('oculto');
+  history.replaceState(null, '', `${location.pathname}?consulta=1`);
+  let tokenConsulta = null;
+  try { tokenConsulta = sessionStorage.getItem('portal_token'); } catch { /* almacenamiento bloqueado */ }
+  if (tokenConsulta) cargarPortal(tokenConsulta).catch(err => { $('portal-error').textContent = err.message; });
+}
+
+$('abrir-consulta').onclick = abrirPortal;
+$('portal-volver').onclick = () => {
+  if (token && usuario) {
+    history.replaceState(null, '', location.pathname);
+    $('portal').classList.add('oculto');
+    entrar();
+  } else mostrarOpcionesAcceso();
+};
+$('portal-cerrar').onclick = () => {
+  try { sessionStorage.removeItem('portal_token'); } catch { /* almacenamiento bloqueado */ }
+  $('portal-resultados').classList.add('oculto');
+  $('portal-acceso').classList.remove('oculto');
+};
+$('form-portal').addEventListener('submit', async e => {
+  e.preventDefault();
+  const boton = e.currentTarget.querySelector('button');
+  boton.disabled = true;
+  try {
+    const tokenConsulta = new FormData(e.currentTarget).get('token').trim();
+    await cargarPortal(tokenConsulta);
+    e.currentTarget.reset();
+  } catch (err) {
+    $('portal-error').textContent = err.message;
+  } finally {
+    boton.disabled = false;
+  }
 });
 
 /* ---------- búsqueda rápida (Ctrl K) ---------- */
@@ -448,4 +520,5 @@ function ficha(p, usuarios) {
   if (cobro) clic('#cobrar', () => cobrar(p, cobro[0], cobro[1]));
 }
 
-if (token && usuario) entrar(); else $('login').classList.remove('oculto');
+if (new URLSearchParams(location.search).get('consulta') === '1') abrirPortal();
+else if (token && usuario) entrar(); else mostrarOpcionesAcceso();

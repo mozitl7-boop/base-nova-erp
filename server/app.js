@@ -8,6 +8,7 @@ app.use(express.json());
 
 // ---- Rutas públicas ----
 app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/portal', require('./routes/portal.routes'));
 app.get('/api/salud', (req, res) => res.json({ ok: true, hora: new Date().toISOString() }));
 
 // ---- Todo lo demás bajo /api requiere sesión ----

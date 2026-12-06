@@ -32,6 +32,12 @@ Se administran en la pantalla **Servicios y paquetes**: crear, editar, duplicar,
 
 El catálogo inicial (9 servicios, incluido el de barbería) se carga solo la primera vez que abres la pantalla, o con `npm run seed`. No sobrescribe los que ya existan.
 
+## Consulta externa
+
+La vista externa vive en el mismo dominio: `/?consulta=1`. Muestra nombre del negocio, proyecto, estado y precio total, además de los servicios activos y sus precios. No devuelve teléfonos, correos, direcciones, notas, tareas ni cobros.
+
+Genera un secreto de 256 bits con `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. Guarda el resultado como `PORTAL_TOKEN` en `.env` para desarrollo y en las variables de entorno de Vercel para producción. No lo agregues a Git. Comparte el enlace y el token por separado; el visitante lo ingresa en la pantalla de consulta. Para revocar el acceso, cambia o elimina `PORTAL_TOKEN` y vuelve a desplegar.
+
 ## Proyecto barbería
 
 1. Ejecuta `supabase/barberia.sql` en el SQL Editor (después de la migración o del esquema). Carga cliente, proyecto, 9 tareas completadas del 22 al 28 de noviembre de 2026, planeación en notas y enlace al sitio. No registra cobros. Requiere al menos un usuario activo.
