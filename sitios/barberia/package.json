@@ -1,0 +1,7 @@
+{
+  "name": "sitio-barberia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sitio estático de la barbería. Se despliega como proyecto independiente de Vercel.",
+  "dependencies": { "qrcode": "^1.5.4" }
+}

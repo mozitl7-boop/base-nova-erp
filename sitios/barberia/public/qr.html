@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Código QR de la barbería</title>
+<link rel="stylesheet" href="/estilo.css">
+<style>main{text-align:center;padding-top:36px}img{width:min(360px,100%);height:auto;border:4px solid var(--negro);background:#fff}@media print{.no-imprimir,.franja{display:none}}</style>
+</head>
+<body>
+<div class="franja" aria-hidden="true"></div>
+<main class="ancho">
+  <h2>Escanea y aparta tu hora</h2>
+  <img src="/api/qr" alt="Código QR que abre el sitio de la barbería">
+  <p class="no-imprimir"><button class="boton" onclick="print()">Imprimir</button></p>
+  <p class="no-imprimir">Genéralo desde la dirección publicada y pruébalo con un celular antes de imprimir.</p>
+</main>
+</body>
+</html>

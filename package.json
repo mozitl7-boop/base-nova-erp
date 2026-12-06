@@ -1,0 +1,23 @@
+{
+  "name": "base-nova-erp",
+  "version": "5.0.0",
+  "description": "BASE NOVA | Gestión interna de servicios TI para PyMEs",
+  "main": "server/app.js",
+  "scripts": {
+    "seed": "node scripts/seed.js",
+    "dev": "node --watch server/local.js",
+    "start": "node server/local.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
+    "qrcode": "^1.5.4"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}

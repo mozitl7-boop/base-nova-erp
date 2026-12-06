@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barbería</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Archivo:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<div class="franja" aria-hidden="true"></div>
+<header>
+  <div class="ancho">
+    <h1 id="nombre"></h1>
+    <p id="lema"></p>
+    <a class="boton" href="#cita">Apartar hora</a>
+  </div>
+</header>
+<main class="ancho">
+  <section class="precios"><h2>Precios</h2><ul id="servicios"></ul></section>
+  <div class="dos">
+    <section><h2>Horario</h2><ul id="horario"></ul></section>
+    <section><h2>Dónde estamos</h2><p id="direccion"></p><a id="mapa" target="_blank" rel="noopener noreferrer" hidden>Ver en el mapa</a></section>
+  </div>
+  <section id="cita" class="cita"><h2>Aparta tu hora</h2>
+    <form id="form">
+      <label class="todo">Tu nombre<input name="cliente" required maxlength="80" autocomplete="name"></label>
+      <label>Servicio<select name="servicio"></select></label>
+      <label>Con quién<select name="barbero"></select></label>
+      <label>Día<input type="date" name="dia" required></label>
+      <label>Hora<select name="hora" required></select></label>
+      <button class="boton todo">Pedir por WhatsApp</button>
+      <p id="mensaje" class="todo" role="status"></p>
+    </form>
+    <p>Tu hora queda apartada cuando te contestemos.</p>
+  </section>
+</main>
+<footer class="ancho"><p id="borrador" hidden>Sitio en revisión: los precios y horarios son de muestra.</p><a href="/qr.html">Código QR para el local</a></footer>
+<script src="/config.js"></script>
+<script src="/sitio.js"></script>
+</body>
+</html>
