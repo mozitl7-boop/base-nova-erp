@@ -26,7 +26,7 @@ Añade un objeto en `server/plantillas.js` (id, nombre, giro, descripción, prec
 
 ## Proyecto barbería
 
-1. Entra a **Proyectos → Dar de alta barbería**, escribe el nombre y elige el inicio (para el calendario previsto: 6 de diciembre de 2026, entrega el 12).
+1. Ejecuta `supabase/barberia.sql` en el SQL Editor (después de la migración). Carga cliente, proyecto, 9 tareas completadas del 22 al 28 de noviembre de 2026, planeación en notas y enlace al sitio. No registra cobros.
 2. El sitio está en `/barberia/`. Edita únicamente `public/barberia/config.js`. Servicios, precios y horarios son ejemplos.
 3. Al entregar, cambia `borrador` a `false` y configura `whatsapp`.
 

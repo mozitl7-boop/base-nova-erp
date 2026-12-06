@@ -131,7 +131,7 @@ function semana(inicio, tareas) {
 const todasLasTareas = proyectos => proyectos.filter(p => p.estado !== 'cancelado').flatMap(p => p.tareas.map(t => ({ ...t, proyecto: p.nombre })));
 
 /* ---------- vistas: cada una carga datos y devuelve la función que pinta ---------- */
-let filtro = 'activos', desfase = 0;
+let filtro = 'todos', desfase = 0;
 const VISTAS = {
   async proyectos() {
     const [ps, plantillas] = await Promise.all([api('GET', '/proyectos'), api('GET', '/plantillas')]);
@@ -241,7 +241,7 @@ function ficha(p, usuarios) {
     cobros: () => `<div class="kpis">${kpi('Precio', MXN(p.precio))}${kpi('Anticipo 50 %', p.pagado >= anticipo ? 'Cubierto' : MXN(anticipo - p.pagado))}${kpi('Cobrado', MXN(p.pagado), 'bueno')}${kpi('Saldo', MXN(p.saldo), p.saldo ? 'malo' : '')}</div>
       ${p.saldo ? '<button class="btn" id="otro">Registrar otro monto</button>' : ''}<div style="margin-top:10px">${tabla(['Fecha', 'Método', 'Monto'], p.pagos.map(x => `<tr><td>${esc(fecha(x.fecha_pago))}</td><td>${esc(x.metodo_pago || '—')}</td><td>${MXN(x.monto)}</td></tr>`), 'Sin cobros registrados.')}</div>`,
     enlaces: () => `<button class="btn" id="enlace">+ Enlace</button><div class="lista" style="margin-top:10px">${p.enlaces.map(e => `<div class="item"><div class="cuerpo"><b>${esc(e.nombre_archivo)}</b><div>${/^(https?:\/\/|\/(?![\/\\]))/i.test(e.url_o_ruta) ? `<a href="${esc(e.url_o_ruta)}" target="_blank" rel="noopener noreferrer">${esc(e.url_o_ruta)}</a>` : esc(e.url_o_ruta)}</div></div><button class="btn mini" data-quitar="${e.id}">Quitar</button></div>`).join('') || vacio('Sin enlaces.')}</div>`,
-    datos: () => `<div class="tarjeta"><p><b>Contacto:</b> ${esc(p.contacto || 'Por confirmar')} · ${esc(p.telefono || 'sin teléfono')}</p><p><b>Responsable:</b> ${esc(p.responsable_nombre || 'Sin asignar')}</p><p><b>Notas:</b> ${esc(p.notas || '—')}</p><div class="fila" style="margin-top:12px"><button class="btn primario" id="editar">Editar proyecto</button>${admin ? `<button class="btn" id="cancelar">${cancelado ? 'Reactivar' : 'Cancelar proyecto'}</button>` : ''}</div></div>`,
+    datos: () => `<div class="tarjeta"><p><b>Contacto:</b> ${esc(p.contacto || 'Por confirmar')} · ${esc(p.telefono || 'sin teléfono')}</p><p><b>Responsable:</b> ${esc(p.responsable_nombre || 'Sin asignar')}</p><p><b>Notas:</b></p><p style="white-space:pre-line">${esc(p.notas || '—')}</p><div class="fila" style="margin-top:12px"><button class="btn primario" id="editar">Editar proyecto</button>${admin ? `<button class="btn" id="cancelar">${cancelado ? 'Reactivar' : 'Cancelar proyecto'}</button>` : ''}</div></div>`,
   };
   const pintar = () => {
     $('vista').innerHTML = `<div class="tarjeta"><div class="fila entre"><span>${esc(fecha(p.fecha_inicio))} → ${esc(fecha(p.fecha_entrega_estimada))}</span>${chipEstado(p)}</div>${barra(p.avance)}<p class="suave">El estado y el avance se actualizan solos al marcar tareas.</p></div>
