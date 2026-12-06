@@ -191,21 +191,15 @@ $('form-login').addEventListener('submit', async e => {
   } catch (err) { $('login-error').textContent = err.message; }
 });
 
-async function cargarPortal(tokenConsulta) {
+async function cargarPortal() {
   $('portal-error').textContent = '';
-  const respuesta = await fetch('/api/portal', { headers: { Authorization: 'Bearer ' + tokenConsulta } });
+  const respuesta = await fetch('/api/portal');
   const datos = await respuesta.json().catch(() => ({}));
-  if (!respuesta.ok) {
-    if (respuesta.status === 401) { try { sessionStorage.removeItem('portal_token'); } catch { /* almacenamiento bloqueado */ } }
-    throw new Error(datos.error || 'No se pudo abrir la consulta');
-  }
-  try { sessionStorage.setItem('portal_token', tokenConsulta); } catch { /* sesión solo en memoria */ }
-  $('portal-proyectos').innerHTML = tabla(['Negocio', 'Proyecto', 'Estado', 'Precio'],
-    datos.proyectos.map(p => `<tr><td><b>${esc(p.cliente)}</b></td><td>${esc(p.proyecto)}</td><td>${esc(ESTADOS[p.estado] || p.estado)}</td><td class="num">${MXN(p.precio)}</td></tr>`), 'Sin proyectos disponibles.');
+  if (!respuesta.ok) throw new Error(datos.error || 'No se pudo abrir la consulta');
+  $('portal-proyectos').innerHTML = tabla(['Negocio', 'Proyecto', 'Precio'],
+    datos.proyectos.map(p => `<tr><td><b>${esc(p.cliente)}</b></td><td>${esc(p.proyecto)}</td><td>${MXN(p.precio)}</td></tr>`), 'Sin proyectos entregados.');
   $('portal-servicios').innerHTML = tabla(['Servicio', 'Precio'],
     datos.servicios.map(s => `<tr><td>${esc(s.servicio)}</td><td class="num">${MXN(s.precio)}</td></tr>`), 'Sin servicios disponibles.');
-  $('portal-acceso').classList.add('oculto');
-  $('portal-resultados').classList.remove('oculto');
 }
 
 function abrirPortal() {
@@ -213,38 +207,19 @@ function abrirPortal() {
   $('app').classList.add('oculto');
   $('portal').classList.remove('oculto');
   history.replaceState(null, '', `${location.pathname}?consulta=1`);
-  let tokenConsulta = null;
-  try { tokenConsulta = sessionStorage.getItem('portal_token'); } catch { /* almacenamiento bloqueado */ }
-  if (tokenConsulta) cargarPortal(tokenConsulta).catch(err => { $('portal-error').textContent = err.message; });
+  cargarPortal().catch(err => { $('portal-error').textContent = err.message; });
 }
 
 $('abrir-consulta').onclick = abrirPortal;
-$('portal-volver').onclick = () => {
+const volverDelPortal = () => {
   if (token && usuario) {
     history.replaceState(null, '', location.pathname);
     $('portal').classList.add('oculto');
     entrar();
   } else mostrarOpcionesAcceso();
 };
-$('portal-cerrar').onclick = () => {
-  try { sessionStorage.removeItem('portal_token'); } catch { /* almacenamiento bloqueado */ }
-  $('portal-resultados').classList.add('oculto');
-  $('portal-acceso').classList.remove('oculto');
-};
-$('form-portal').addEventListener('submit', async e => {
-  e.preventDefault();
-  const boton = e.currentTarget.querySelector('button');
-  boton.disabled = true;
-  try {
-    const tokenConsulta = new FormData(e.currentTarget).get('token').trim();
-    await cargarPortal(tokenConsulta);
-    e.currentTarget.reset();
-  } catch (err) {
-    $('portal-error').textContent = err.message;
-  } finally {
-    boton.disabled = false;
-  }
-});
+$('portal-volver').onclick = volverDelPortal;
+$('portal-volver-contenido').onclick = volverDelPortal;
 
 /* ---------- búsqueda rápida (Ctrl K) ---------- */
 async function buscarRapido() {

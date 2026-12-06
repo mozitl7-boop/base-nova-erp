@@ -59,10 +59,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--nova);outline:2px sol
 .portal-nav{min-height:68px;background:var(--medianoche);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(20px,calc((100vw - 1120px)/2))}
 .portal-marca{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;font:700 18px var(--titulos)}
 .portal-marca span{border-left:1px solid #536984;padding-left:12px;color:#a9bfd8;font:500 13px var(--texto)}
-.portal-acceso{width:min(440px,calc(100% - 32px));margin:72px auto;padding:32px;background:#fff;border:1px solid var(--linea);border-radius:8px}
 .portal-sobrelinea{display:block;color:var(--nova-osc);font-size:11px;font-weight:700;letter-spacing:.1em}
-.portal-acceso h1,.portal-titulo h1{font-size:30px;margin:8px 0 24px}
-#form-portal{display:grid;gap:16px;margin-top:24px}
+.portal-titulo h1{font-size:30px;margin:8px 0 24px}
 .portal-resultados{max-width:1120px;margin:0 auto;padding:34px 22px 64px}
 .portal-titulo{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--linea);padding-bottom:18px}
 .portal-titulo h1{margin:6px 0 0}
@@ -219,7 +217,7 @@ dialog::backdrop{background:rgba(8,16,30,.62)}
   .login-presentacion{width:100%;min-height:auto;padding:26px 25px}.pantalla-login{flex-direction:column}
   .login-copy{margin:24px 0}.login-copy h1{font-size:30px}.login-copy p{font-size:13px}.login-pie{display:none}
   .login-geometria{right:-170px;bottom:-230px}.tarjeta-login{margin:18px auto;width:calc(100% - 32px)}
-  .portal-nav{padding:12px 16px}.portal-acceso{margin:36px auto;padding:24px}.portal-resultados{padding:24px 16px 48px}
-  .portal-titulo{align-items:flex-start;flex-direction:column}.portal-titulo h1,.portal-acceso h1{font-size:25px}
+  .portal-nav{padding:12px 16px}.portal-resultados{padding:24px 16px 48px}
+  .portal-titulo{align-items:flex-start;flex-direction:column}.portal-titulo h1{font-size:25px}
 }
 @media(prefers-reduced-motion:no-preference){.proyecto,.btn{transition:box-shadow .15s,border-color .15s,background .15s}}

@@ -34,9 +34,7 @@ El catálogo inicial (9 servicios, incluido el de barbería) se carga solo la pr
 
 ## Consulta externa
 
-La vista externa vive en el mismo dominio: `/?consulta=1`. Muestra nombre del negocio, proyecto, estado y precio total, además de los servicios activos y sus precios. No devuelve teléfonos, correos, direcciones, notas, tareas ni cobros.
-
-Genera un secreto de 256 bits con `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. Guarda el resultado como `PORTAL_TOKEN` en `.env` para desarrollo y en las variables de entorno de Vercel para producción. No lo agregues a Git. Comparte el enlace y el token por separado; el visitante lo ingresa en la pantalla de consulta. Para revocar el acceso, cambia o elimina `PORTAL_TOKEN` y vuelve a desplegar.
+La vista externa es pública en el mismo dominio: `/?consulta=1`. Muestra nombre del negocio, proyecto y precio únicamente para proyectos entregados, además de los servicios activos y sus precios. No devuelve teléfonos, correos, direcciones, notas, tareas ni cobros. Publica nombres de clientes solo con su autorización.
 
 ## Proyecto barbería
 
