@@ -31,18 +31,33 @@ async function asegurarTablaSimulaciones() {
 }
 
 const PLAN_MENU_DIGITAL = [
-  ['Agenda y alertas: programar fechas clave', '', 1],
-  ['CRM: registrar prospecto, cliente, diagnóstico y seguimiento', '', 1],
-  ['Marketing: registrar promoción del menú', '', 1],
-  ['Ventas: cotizar Catálogo por MXN 1,800, enviar y registrar aprobación', '', 1],
-  ['Operación: crear proyecto, asignar responsable y tareas', '', 1],
-  ['Catálogo: cargar categorías, productos y precios', '', 1],
-  ['Inventario: registrar existencias y productos agotados', '', 1],
-  ['Operación: revisar soporte y recursos digitales', '', 1],
-  ['Abastecimiento: registrar proveedores y compras necesarias', '', 1],
-  ['Talento humano: asignar equipo y revisar expediente, nómina y vacantes', '', 1],
-  ['Administración: registrar pagos recibidos y revisar rentabilidad y flujo', '', 1],
-  ['Probar el menú, generar el QR, publicar y entregar', '', 1],
+  ['Definir alcance y organizar agenda', '', 1, '2026-11-29'],
+  ['Registrar prospecto, cliente, diagnóstico y seguimiento', '', 1, '2026-11-29'],
+  ['Preparar y enviar cotización Catálogo por MXN 1,800', '', 1, '2026-11-30'],
+  ['Crear el proyecto y asignar responsable', '', 1, '2026-11-30'],
+  ['Diseñar la estructura de categorías del menú', '', 1, '2026-12-01'],
+  ['Cargar productos, variantes y precios del catálogo', '', 1, '2026-12-01'],
+  ['Implementar administración de productos y precios', '', 1, '2026-12-02'],
+  ['Implementar existencias, mínimos y platillos agotados', '', 1, '2026-12-03'],
+  ['Configurar promoción, ubicación y WhatsApp', '', 1, '2026-12-03'],
+  ['Probar sitio y panel en móvil y escritorio', '', 1, '2026-12-04'],
+  ['Generar y validar código QR', '', 1, '2026-12-04'],
+  ['Publicar sitio y panel; entregar accesos y documentación', '', 1, '2026-12-05'],
+];
+
+const PLAN_MENU_LEGACY = [
+  'Agenda y alertas: programar fechas clave',
+  'CRM: registrar prospecto, cliente, diagnóstico y seguimiento',
+  'Marketing: registrar promoción del menú',
+  'Ventas: cotizar Catálogo por MXN 1,800, enviar y registrar aprobación',
+  'Operación: crear proyecto, asignar responsable y tareas',
+  'Catálogo: cargar categorías, productos y precios',
+  'Inventario: registrar existencias y productos agotados',
+  'Operación: revisar soporte y recursos digitales',
+  'Abastecimiento: registrar proveedores y compras necesarias',
+  'Talento humano: asignar equipo y revisar expediente, nómina y vacantes',
+  'Administración: registrar pagos recibidos y revisar rentabilidad y flujo',
+  'Probar el menú, generar el QR, publicar y entregar',
 ];
 
 function construirDatosSimulados(cliente) {
@@ -91,7 +106,8 @@ function construirDatosSimulados(cliente) {
       nombre,
       descripcion,
       peso,
-      estado: 'pendiente'
+      fecha_limite: PLAN_MENU_DIGITAL.find(tarea => tarea[0] === nombre)?.[3],
+      estado: 'completada'
     }))
   };
 }
@@ -159,14 +175,42 @@ async function asegurarRegistrosCRM(c, usuarioId) {
   if (!linea) await c.query("INSERT INTO proyecto_servicios(proyecto_id,servicio_id,cantidad,precio,estado) VALUES ($1,$2,1,1800,'pendiente')", [proyecto.id, servicio.id]);
 
   await c.query("DELETE FROM tareas WHERE proyecto_id=$1 AND nombre LIKE 'SIMULACIÓN ·%'", [proyecto.id]);
-  const existentes = (await c.query('SELECT nombre FROM tareas WHERE proyecto_id=$1', [proyecto.id])).rows;
-  const nombres = new Set(existentes.map(t => t.nombre));
+  const existentes = (await c.query('SELECT id,nombre FROM tareas WHERE proyecto_id=$1', [proyecto.id])).rows;
+  const porNombre = new Map(existentes.map(t => [t.nombre, t]));
   let tareasCreadas = 0;
-  for (const [tarea, descripcion, peso] of PLAN_MENU_DIGITAL) {
-    if (nombres.has(tarea)) continue;
-    await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,estado,peso) VALUES ($1,$2,$3,$4,'media','pendiente',$5)", [tarea, descripcion || null, proyecto.id, usuarioId, peso]);
-    tareasCreadas++;
+  for (const [indice, [tarea, descripcion, peso, fechaLimite]] of PLAN_MENU_DIGITAL.entries()) {
+    const existente = porNombre.get(tarea) || porNombre.get(PLAN_MENU_LEGACY[indice]);
+    if (existente) {
+      await c.query("UPDATE tareas SET nombre=$1,descripcion=$2,fecha_limite=$3,estado='completada',peso=$4,completado_en=COALESCE(completado_en,CURRENT_TIMESTAMP) WHERE id=$5", [tarea, descripcion || null, fechaLimite, peso, existente.id]);
+      porNombre.delete(existente.nombre);
+    } else {
+      await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,fecha_limite,estado,peso,completado_en) VALUES ($1,$2,$3,$4,'media',$5,'completada',$6,CURRENT_TIMESTAMP)", [tarea, descripcion || null, proyecto.id, usuarioId, fechaLimite, peso]);
+      tareasCreadas++;
+    }
   }
+
+  const linksProyecto = [
+    ['Sitio público del menú', 'https://anotojos.vercel.app/#desayunos'],
+    ['Panel de administración del menú', 'https://anotojos.vercel.app/admin.html'],
+    ['Proyecto y repositorio en Vercel', 'https://vercel.com/mozitl7-6249s-projects/anotojos-del-patron']
+  ];
+  for (const [documento, enlace] of linksProyecto) {
+    if (!(await c.query('SELECT id FROM archivos_proyecto WHERE proyecto_id=$1 AND url_o_ruta=$2 LIMIT 1', [proyecto.id, enlace])).rows.length) {
+      await c.query('INSERT INTO archivos_proyecto(proyecto_id,nombre_archivo,url_o_ruta,subido_por) VALUES ($1,$2,$3,$4)', [proyecto.id, documento, enlace, usuarioId]);
+    }
+  }
+  const nombreEntregable = 'Menú digital, panel administrativo y código QR';
+  const criterioEntregable = 'Sitio público y panel de administración disponibles; QR generado y comprobado.';
+  const entregable = (await c.query('SELECT id FROM entregables WHERE proyecto_id=$1 AND nombre=$2 LIMIT 1', [proyecto.id, nombreEntregable])).rows[0];
+  if (entregable) {
+    await c.query("UPDATE entregables SET criterio=$1,fecha_limite='2026-12-05',estado='aceptado',evidencia_url=$2,aceptado_en=COALESCE(aceptado_en,CURRENT_TIMESTAMP) WHERE id=$3", [criterioEntregable, linksProyecto[0][1], entregable.id]);
+  } else {
+    await c.query("INSERT INTO entregables(proyecto_id,nombre,criterio,fecha_limite,estado,evidencia_url,aceptado_en,creado_por) VALUES ($1,$2,$3,'2026-12-05','aceptado',$4,CURRENT_TIMESTAMP,$5)", [proyecto.id, nombreEntregable, criterioEntregable, linksProyecto[0][1], usuarioId]);
+  }
+  const notaCalendario = 'Desarrollo del sitio distribuido del 29 nov. al 5 dic. de 2026; entregado el 5 dic. Sitio: https://anotojos.vercel.app/';
+  await c.query(`UPDATE proyectos SET fecha_inicio='2026-11-29',fecha_entrega_estimada='2026-12-05',estado='entregado',
+    notas=CASE WHEN position($1 in COALESCE(notas,''))=0 THEN concat_ws(E'\\n',NULLIF(notas,''),$1) ELSE notas END
+    WHERE id=$2`, [notaCalendario, proyecto.id]);
   const tareas = (await c.query('SELECT nombre,estado,peso FROM tareas WHERE proyecto_id=$1', [proyecto.id])).rows;
   return { prospecto, cliente, diagnostico, seguimiento, cotizacion, proyecto, servicio, tareas, tareasCreadas };
 }
@@ -174,7 +218,7 @@ async function asegurarRegistrosCRM(c, usuarioId) {
 function conservarAvance(nuevos, anteriores = []) {
   const estados = new Map(anteriores.map(actividad => [actividad.nombre, actividad.estado]));
   nuevos.actividades.forEach(actividad => {
-    if (estados.has(actividad.nombre)) actividad.estado = estados.get(actividad.nombre);
+    actividad.estado = estados.get(actividad.nombre) || 'completada';
   });
   return nuevos;
 }
