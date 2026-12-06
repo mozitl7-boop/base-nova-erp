@@ -1,6 +1,6 @@
 {
   "name": "base-nova-erp",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "BASE NOVA | Gestión interna de servicios TI para PyMEs",
   "main": "server/app.js",
   "scripts": {

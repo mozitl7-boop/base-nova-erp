@@ -8,36 +8,55 @@ const texto = (v, nombre, max = 5000) => {
   if (typeof v !== 'string' || !v.trim() || v.trim().length > max) throw new Error(`${nombre}: campo obligatorio (máximo ${max} caracteres)`);
   return v.trim();
 };
+const opcional = (v, nombre, max = 5000) => (v == null || String(v).trim() === '' ? null : texto(v, nombre, max));
 const opcion = (v, opciones, nombre) => { if (!opciones.includes(v)) throw new Error(`${nombre}: opción inválida`); return v; };
-const hoy = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const fechaValida = (v, requerida = false) => {
   if (!v && !requerida) return null;
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(Date.parse(v)) || new Date(v).toISOString().slice(0,10) !== v) throw new Error('Fecha inválida');
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(Date.parse(v)) || new Date(v).toISOString().slice(0, 10) !== v) throw new Error('Fecha inválida');
   return v;
 };
+const sumarDias = (fecha, dias) => {
+  const d = new Date(fecha + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+};
+const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const id = (v, requerido = false) => {
   if (!v && !requerido) return null;
-  const n = Number(v); if (!Number.isSafeInteger(n) || n <= 0) throw new Error('Referencia inválida'); return n;
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n <= 0) throw new Error('Referencia inválida');
+  return n;
 };
-const url = v => { if (!v) return null; let u; try { u = new URL(v); } catch { throw new Error('Enlace inválido'); } if (!['http:','https:'].includes(u.protocol)) throw new Error('Utiliza un enlace http/https'); return u.href; };
-const eje = v => { const n = numero(v, 'Nivel digital', 0, 4); if (!Number.isInteger(n)) throw new Error('Nivel digital debe ser entero'); return n; };
+// Acepta enlaces http/https o rutas internas del propio sitio (por ejemplo /barberia/).
+const enlace = v => {
+  const s = texto(v, 'Enlace', 1000);
+  if (/^\/(?![/\\])[\w\-./#?=&%]*$/.test(s)) return s;
+  let u;
+  try { u = new URL(s); } catch { throw new Error('Enlace inválido'); }
+  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Utiliza un enlace http/https');
+  return u.href;
+};
+// Avance ponderado: pendiente 0 %, en proceso 50 %, completada 100 %.
 function avance(tareas) {
-  const pesos = tareas.reduce((a,t)=>a + Number(t.peso),0);
-  return pesos > 0 ? Math.max(0,Math.min(100,Math.round(tareas.reduce((a,t)=>a+Number(t.peso)*(t.estado==='completada'?1:t.estado==='en_proceso'?.5:0),0)/pesos*100))) : 0;
+  const total = tareas.reduce((a, t) => a + Number(t.peso), 0);
+  if (!total) return 0;
+  const hecho = tareas.reduce((a, t) => a + Number(t.peso) * (t.estado === 'completada' ? 1 : t.estado === 'en_proceso' ? 0.5 : 0), 0);
+  return Math.round((hecho / total) * 100);
 }
-function recomendar(d) {
-  const items = [['presencia','Sitio web, catálogo y canales de contacto'],['gestion','Sistema administrativo sencillo y digitalización de procesos'],['datos','Base de datos de clientes, productos o citas'],['seguridad','Respaldos, accesos y protección básica de información'],['capacitacion','Capacitación y acompañamiento al personal']];
-  return items.sort((a,b)=>d[a[0]]-d[b[0]]).filter(([k])=>d[k]<3).map(([,t])=>t).join('; ') || 'Mantenimiento, integración y mejoras puntuales según diagnóstico.';
+// El estado del proyecto se deduce de sus tareas. "cancelado" solo se cambia a mano.
+function estadoSegunTareas(tareas, actual) {
+  if (actual === 'cancelado') return actual;
+  if (tareas.length && tareas.every(t => t.estado === 'completada')) return 'entregado';
+  return tareas.some(t => t.estado !== 'pendiente') ? 'en_progreso' : 'planeacion';
 }
-function distribuirCobros(hitos,pagado) {
-  let restante = dinero(pagado);
-  return [...hitos].sort((a,b)=>String(a.fecha_limite).localeCompare(String(b.fecha_limite))||a.id-b.id).map(h=>{
-    const aplicado = dinero(Math.max(0, Math.min(restante,Number(h.monto)))); restante=dinero(restante-aplicado);
-    const saldo = dinero(Number(h.monto)-aplicado);
-    return {...h,aplicado,saldo,estado:saldo===0?'cubierto':String(h.fecha_limite).slice(0,10)<hoy()?'vencido':aplicado>0?'parcial':'pendiente'};
-  });
-}
-async function registrar(client, usuario, modulo, accion, referencia, descripcion) {
-  await client.query('INSERT INTO bitacora(usuario_id,modulo,accion,referencia_id,descripcion) VALUES ($1,$2,$3,$4,$5)',[usuario,modulo,accion,referencia,descripcion]);
-}
-module.exports = { dinero,numero,texto,opcion,hoy,fechaValida,id,url,eje,avance,recomendar,distribuirCobros,registrar };
+// Envuelve una ruta: errores de validación -> 400; errores de base de datos -> mensaje genérico.
+const ruta = fn => async (req, res) => {
+  try { await fn(req, res); } catch (e) {
+    if (e.code) console.error(e);
+    res.status(e.status || (e.code ? 500 : 400)).json({ error: e.code ? 'No se pudo completar la operación. Revisa la base de datos.' : e.message });
+  }
+};
+const noEncontrado = mensaje => Object.assign(new Error(mensaje), { status: 404 });
+
+module.exports = { dinero, numero, texto, opcional, opcion, hoy, fechaValida, sumarDias, diasEntre, id, enlace, avance, estadoSegunTareas, ruta, noEncontrado };

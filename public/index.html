@@ -2,82 +2,38 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BASE NOVA | Gestión empresarial</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BASE NOVA | Proyectos</title>
 <link rel="icon" href="/logo.webp">
 <link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/nova.css">
 </head>
 <body>
+<main id="login" class="login oculto">
+  <form id="form-login" class="tarjeta">
+    <img src="/logo.webp" alt="" class="logo">
+    <h1>BASE NOVA</h1>
+    <p class="suave">Acceso al espacio de trabajo</p>
+    <label>Correo<input name="correo" type="email" required autocomplete="username"></label>
+    <label>Contraseña<input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn primario">Entrar</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form>
+</main>
 
-<!-- ============ PANTALLA DE LOGIN ============ -->
-<div id="vista-login" class="pantalla-login">
-  <div class="login-presentacion"><div class="login-marca"><img src="/logo.webp" alt=""> BASE NOVA</div><div class="login-geometria"></div><div class="login-copy"><span class="sobrelinea">OPERACIÓN EMPRESARIAL · PUEBLA</span><h1>La base para el crecimiento de tu empresa.</h1><p>Organiza clientes, proyectos y finanzas en un mismo espacio de trabajo.</p></div><div class="login-pie">BASE NOVA / Gestión interna</div></div>
-  <div class="tarjeta-login">
-    <div class="marca-login">
-      <span class="marca-icono"><img src="/logo.webp" alt=""></span>
-      <div>
-        <div class="marca-titulo">Acceso al espacio de trabajo</div>
-        <div class="marca-subtitulo">Gestión de servicios digitales para PyMEs</div>
-      </div>
-    </div>
-    <form id="form-login">
-      <label>Correo
-        <input type="email" id="login-correo" required autocomplete="username">
-      </label>
-      <label>Contraseña
-        <input type="password" id="login-password" required autocomplete="current-password">
-      </label>
-      <button type="submit" class="btn btn-primario btn-ancho">Entrar</button>
-      <p id="login-error" class="mensaje-error oculto"></p>
-    </form>
-    <p class="ayuda-login">Acceso exclusivo al equipo de BASE NOVA.</p>
-  </div>
-</div>
-
-<!-- ============ APP PRINCIPAL ============ -->
-<div id="vista-app" class="app oculto">
-  <aside class="barra-lateral">
-    <div class="marca">
-      <span class="marca-icono"><img src="/logo.webp" alt=""></span>
-      <span class="marca-nombre">BASE NOVA<small>GESTIÓN EMPRESARIAL</small></span>
-    </div>
-    <nav id="menu-nav" class="menu-nav"></nav>
-    <div class="usuario-actual">
-      <div id="usuario-avatar" class="usuario-avatar"></div>
-      <div class="usuario-info">
-        <div id="usuario-nombre" class="usuario-nombre"></div>
-        <div id="usuario-rol" class="usuario-rol"></div>
-      </div>
-      <button id="btn-logout" class="btn-icono" title="Cerrar sesión">⏻</button>
-    </div>
+<div id="app" class="app oculto">
+  <aside>
+    <div class="marca"><img src="/logo.webp" alt=""><strong>BASE NOVA</strong></div>
+    <nav id="menu"></nav>
+    <div class="sesion"><span id="usuario"></span><button id="salir" class="btn mini">Salir</button></div>
   </aside>
-
-  <main class="contenido">
-    <header class="encabezado">
-      <div class="titulo-wrap"><div id="ruta-vista" class="sobrelinea">ESPACIO DE TRABAJO / DIRECCIÓN</div><h1 id="titulo-vista">Resumen</h1></div>
-      <div class="header-util"><button id="buscar-global" class="btn btn-search" title="Buscar en el ERP (Ctrl+K)"><span>⌕</span> Buscar <kbd>Ctrl K</kbd></button><span id="fecha-header"></span></div>
-      <div id="acciones-encabezado" class="acciones-encabezado"></div>
-    </header>
-    <div id="cuerpo-vista" class="cuerpo-vista"></div>
-  </main>
+  <section class="contenido">
+    <header><h1 id="titulo"></h1><div id="acciones" class="fila"></div></header>
+    <div id="vista"></div>
+  </section>
 </div>
 
-<!-- ============ MODAL GENÉRICO ============ -->
-<div id="modal-fondo" class="modal-fondo oculto">
-  <div class="modal-caja">
-    <div class="modal-encabezado">
-      <h2 id="modal-titulo">Título</h2>
-      <button id="modal-cerrar" class="btn-icono">✕</button>
-    </div>
-    <div id="modal-cuerpo" class="modal-cuerpo"></div>
-  </div>
-</div>
-
-<div id="toast" class="toast oculto"></div>
-
+<dialog id="modal"><div class="modal-cabeza"><h2 id="modal-titulo"></h2><button id="modal-cerrar" class="btn mini" aria-label="Cerrar">✕</button></div><div id="modal-cuerpo"></div></dialog>
+<div id="aviso" class="aviso oculto" role="status"></div>
 <script src="/app.js"></script>
-<script src="/nova.js"></script>
-<script src="/empresa.js"></script>
 </body>
 </html>

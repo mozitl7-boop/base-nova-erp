@@ -19,17 +19,6 @@ router.get('/roles', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Carga de trabajo de un usuario: sus proyectos y tareas asignadas
-router.get('/:id/carga', async (req, res) => {
-  try {
-    const [proyectos, tareas] = await Promise.all([
-      query(`SELECT * FROM proyectos WHERE responsable_id = $1 AND estado NOT IN ('entregado','cancelado')`, [req.params.id]),
-      query(`SELECT * FROM tareas WHERE responsable_id = $1 AND estado != 'completada'`, [req.params.id]),
-    ]);
-    res.json({ proyectos: proyectos.rows, tareas: tareas.rows });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
 router.post('/', requiereRol('Admin'), async (req, res) => {
   try {
     const b = req.body;
