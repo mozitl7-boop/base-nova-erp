@@ -31,18 +31,18 @@ async function asegurarTablaSimulaciones() {
 }
 
 const PLAN_MENU_DIGITAL = [
-  ['Registrar cliente Los Antojos del Patrón', '', 1],
-  ['Preparar cotización Catálogo por MXN 1,800', '', 1],
-  ['Enviar cotización y registrar aprobación', '', 1],
-  ['Crear proyecto y asignar responsable', '', 1],
-  ['Cargar categorías, productos y precios del menú', '', 1],
-  ['Capturar existencias iniciales y productos agotados', '', 1],
-  ['Configurar promoción, ubicación y WhatsApp', '', 1],
-  ['Probar menú en celular y revisar enlaces', '', 1],
-  ['Generar y probar código QR', '', 1],
-  ['Publicar el menú y validar la URL', '', 1],
-  ['Capacitar al cliente y entregar el proyecto', '', 1],
-  ['Registrar anticipo y saldo cuando se reciban', '', 1],
+  ['Agenda y alertas: programar fechas clave', '', 1],
+  ['CRM: registrar prospecto, cliente, diagnóstico y seguimiento', '', 1],
+  ['Marketing: registrar promoción del menú', '', 1],
+  ['Ventas: cotizar Catálogo por MXN 1,800, enviar y registrar aprobación', '', 1],
+  ['Operación: crear proyecto, asignar responsable y tareas', '', 1],
+  ['Catálogo: cargar categorías, productos y precios', '', 1],
+  ['Inventario: registrar existencias y productos agotados', '', 1],
+  ['Operación: revisar soporte y recursos digitales', '', 1],
+  ['Abastecimiento: registrar proveedores y compras necesarias', '', 1],
+  ['Talento humano: asignar equipo y revisar expediente, nómina y vacantes', '', 1],
+  ['Administración: registrar pagos recibidos y revisar rentabilidad y flujo', '', 1],
+  ['Probar el menú, generar el QR, publicar y entregar', '', 1],
 ];
 
 function construirDatosSimulados(cliente) {
@@ -66,6 +66,15 @@ function construirDatosSimulados(cliente) {
         { servicio_nombre: 'Catálogo digital', cantidad: 1, precio_unitario: 1800, subtotal: 1800 }
       ]
     },
+    areas_erp: [
+      { grupo: 'General', modulos: ['Agenda y alertas'] },
+      { grupo: 'CRM', modulos: ['Prospectos', 'Clientes', 'Diagnóstico digital', 'Seguimientos', 'Marketing'] },
+      { grupo: 'Ventas', modulos: ['Cotizaciones', 'Catálogo de servicios'] },
+      { grupo: 'Operación', modulos: ['Proyectos', 'Tareas', 'Soporte', 'Recursos digitales'] },
+      { grupo: 'Abastecimiento', modulos: ['Proveedores', 'Compras y pagos'] },
+      { grupo: 'Talento humano', modulos: ['Equipo y cuentas', 'Expedientes', 'Nómina administrativa', 'Vacantes'] },
+      { grupo: 'Administración', modulos: ['Rentabilidad y cobros', 'Pagos recibidos', 'Flujo de efectivo'] }
+    ],
     pagos: [
       { concepto: 'Anticipo (50%)', monto_mxn: Math.round(monto * 50) / 100, estado: 'Pendiente' },
       { concepto: 'Pago contra entrega (saldo)', monto_mxn: monto - Math.round(monto * 50) / 100, estado: 'Pendiente' }
@@ -85,6 +94,14 @@ function construirDatosSimulados(cliente) {
       estado: 'pendiente'
     }))
   };
+}
+
+function conservarAvance(nuevos, anteriores = []) {
+  const estados = new Map(anteriores.map(actividad => [actividad.nombre, actividad.estado]));
+  nuevos.actividades.forEach(actividad => {
+    if (estados.has(actividad.nombre)) actividad.estado = estados.get(actividad.nombre);
+  });
+  return nuevos;
 }
 
 // Avance ponderado: pendiente 0%, en proceso 50%, completada 100%.
@@ -127,14 +144,37 @@ router.get('/simulaciones/operativas', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+router.put('/simulaciones/operativas/:simulacionId/actividades/:indice', async (req, res) => {
+  try {
+    await asegurarTablaSimulaciones();
+    const resultado = await withTransaction(async c => {
+      const simulacionId = id(req.params.simulacionId, true);
+      const indice = Number(req.params.indice);
+      const estado = opcion(req.body.estado, ['pendiente', 'en_proceso', 'completada'], 'Estado');
+      const simulacion = (await c.query('SELECT datos FROM simulaciones_proyecto WHERE id=$1 FOR UPDATE', [simulacionId])).rows[0];
+      if (!simulacion) throw new Error('Proyecto no encontrado');
+      const datos = simulacion.datos;
+      if (!Number.isInteger(indice) || indice < 0 || indice >= datos.actividades.length) throw new Error('Actividad no encontrada');
+      datos.actividades[indice].estado = estado;
+      const actualizado = (await c.query('UPDATE simulaciones_proyecto SET datos=$1 WHERE id=$2 RETURNING datos', [datos, simulacionId])).rows[0];
+      await registrar(c, req.usuario.id, 'proyectos', 'editar', simulacionId, `Actividad actualizada: ${datos.actividades[indice].nombre}`);
+      return actualizado;
+    });
+    res.json(resultado);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 router.post('/simulacion-antojos', async (req, res) => {
   try {
     await asegurarTablaSimulaciones();
     const resultado = await withTransaction(async c => {
       const existente = (await c.query('SELECT id, datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id IS NULL AND tipo=$1', [TIPO_SIMULACION_OPERATIVA])).rows[0];
-      if (existente) return { ...existente, proyecto_id: null, creado: false, tareas_creadas: 0 };
-
-      const datos = construirDatosSimulados(null);
+      const datos = conservarAvance(construirDatosSimulados(null), existente?.datos?.actividades);
+      if (existente) {
+        const actualizado = (await c.query('UPDATE simulaciones_proyecto SET datos=$1,creado_por=$2,creado_en=now() WHERE id=$3 RETURNING id,proyecto_id,datos,creado_en', [datos, req.usuario.id, existente.id])).rows[0];
+        await registrar(c, req.usuario.id, 'proyectos', 'editar', existente.id, 'Datos y precio del proyecto actualizados');
+        return { ...actualizado, creado: false, actualizado: true, tareas_creadas: 0 };
+      }
       const creado = (await c.query(`INSERT INTO simulaciones_proyecto(proyecto_id,tipo,datos,creado_por)
         VALUES (NULL,$1,$2,$3) RETURNING id,proyecto_id,datos,creado_en`, [TIPO_SIMULACION_OPERATIVA, datos, req.usuario.id])).rows[0];
       await registrar(c, req.usuario.id, 'proyectos', 'crear', null, 'Datos de proyecto de Los Antojos del Patrón generados');
@@ -182,7 +222,7 @@ router.get('/:id/simulacion-operativa', async (req, res) => {
   try {
     await asegurarTablaSimulaciones();
     const proyectoId = id(req.params.id, true);
-    const { rows } = await query('SELECT datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id=$1 AND tipo=$2', [proyectoId, TIPO_SIMULACION_OPERATIVA]);
+    const { rows } = await query('SELECT id, datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id=$1 AND tipo=$2', [proyectoId, TIPO_SIMULACION_OPERATIVA]);
     res.json(rows[0] || null);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -197,19 +237,23 @@ router.post('/:id/simulacion-operativa', async (req, res) => {
       if (proyecto.estado === 'cancelado') throw new Error('No se puede simular un proyecto cancelado');
 
       const existente = (await c.query('SELECT datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id=$1 AND tipo=$2', [proyectoId, TIPO_SIMULACION_OPERATIVA])).rows[0];
-      const tareasSimuladas = (await c.query("SELECT id FROM tareas WHERE proyecto_id=$1 AND (nombre LIKE 'SIMULACIÓN ·%' OR nombre=$2) LIMIT 1", [proyectoId, PLAN_MENU_DIGITAL[0][0]])).rows;
+      await c.query("DELETE FROM tareas WHERE proyecto_id=$1 AND nombre LIKE 'SIMULACIÓN ·%'", [proyectoId]);
+      const tareasSimuladas = (await c.query('SELECT id FROM tareas WHERE proyecto_id=$1 AND nombre = ANY($2::text[]) LIMIT 1', [proyectoId, PLAN_MENU_DIGITAL.map(([nombre]) => nombre)])).rows;
       let tareasCreadas = 0;
       if (!tareasSimuladas.length) {
         for (const [nombre, descripcion, peso] of PLAN_MENU_DIGITAL) {
           await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,estado,peso) VALUES ($1,$2,$3,$4,'media','pendiente',$5)", [nombre, descripcion, proyectoId, proyecto.responsable_id, peso]);
           tareasCreadas++;
         }
-        await registrar(c, req.usuario.id, 'proyectos', 'plan', proyectoId, '20 actividades del proyecto de menú generadas');
+        await registrar(c, req.usuario.id, 'proyectos', 'plan', proyectoId, '12 actividades del proyecto de menú generadas');
       }
-      if (existente) return { ...existente, creado: false, tareas_creadas: tareasCreadas };
-
       const cliente = (await c.query('SELECT * FROM clientes WHERE id=$1', [proyecto.cliente_id])).rows[0];
-      const datos = construirDatosSimulados(cliente);
+      const datos = conservarAvance(construirDatosSimulados(cliente), existente?.datos?.actividades);
+      if (existente) {
+        const actualizado = (await c.query('UPDATE simulaciones_proyecto SET datos=$1,creado_por=$2,creado_en=now() WHERE proyecto_id=$3 AND tipo=$4 RETURNING id,proyecto_id,datos,creado_en', [datos, req.usuario.id, proyectoId, TIPO_SIMULACION_OPERATIVA])).rows[0];
+        await registrar(c, req.usuario.id, 'proyectos', 'editar', proyectoId, 'Datos y precio del proyecto actualizados');
+        return { ...actualizado, creado: false, actualizado: true, tareas_creadas: tareasCreadas };
+      }
       const creado = (await c.query(`INSERT INTO simulaciones_proyecto(proyecto_id,tipo,datos,creado_por)
         VALUES ($1,$2,$3,$4) RETURNING id,proyecto_id,datos,creado_en`, [proyectoId, TIPO_SIMULACION_OPERATIVA, datos, req.usuario.id])).rows[0];
       await registrar(c, req.usuario.id, 'proyectos', 'crear', proyectoId, 'Datos de proyecto de Los Antojos del Patrón generados');
