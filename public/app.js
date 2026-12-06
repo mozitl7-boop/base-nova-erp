@@ -196,10 +196,16 @@ async function cargarPortal() {
   const respuesta = await fetch('/api/portal');
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) throw new Error(datos.error || 'No se pudo abrir la consulta');
-  $('portal-proyectos').innerHTML = tabla(['Negocio', 'Proyecto', 'Precio'],
-    datos.proyectos.map(p => `<tr><td><b>${esc(p.cliente)}</b></td><td>${esc(p.proyecto)}</td><td>${MXN(p.precio)}</td></tr>`), 'Sin proyectos entregados.');
-  $('portal-servicios').innerHTML = tabla(['Servicio', 'Precio'],
-    datos.servicios.map(s => `<tr><td>${esc(s.servicio)}</td><td class="num">${MXN(s.precio)}</td></tr>`), 'Sin servicios disponibles.');
+  $('portal-resumen').innerHTML = `<div><small>Proyectos entregados</small><b>${datos.proyectos.length}</b></div><div><small>Servicios disponibles</small><b>${datos.servicios.length}</b></div>`;
+  $('portal-proyectos').innerHTML = datos.proyectos.length ? `<div class="portal-proyectos-grid">${datos.proyectos.map(p => {
+    const servicios = Array.isArray(p.servicios) ? p.servicios : [];
+    return `<article class="portal-proyecto"><div class="portal-meta"><span>Proyecto entregado</span><time>${esc(fecha(p.fecha_entrega_estimada))}</time></div>
+      <h3>${esc(p.proyecto)}</h3><p class="portal-cliente">${esc(p.cliente)}</p>
+      ${servicios.length ? `<div class="portal-tags">${servicios.map(s => `<span>${esc(s)}</span>`).join('')}</div>` : ''}
+      <div class="portal-precio"><span>Precio del proyecto</span><b>${MXN(p.precio)}</b></div></article>`;
+  }).join('')}</div>` : vacio('Aún no hay proyectos entregados para mostrar.');
+  $('portal-servicios').innerHTML = datos.servicios.length ? `<div class="portal-servicios-grid">${datos.servicios.map(s => `<article class="portal-servicio"><h3>${esc(s.servicio)}</h3>
+    <p>${esc(s.descripcion || 'Servicio digital para negocios.')}</p><b>${MXN(s.precio)}</b></article>`).join('')}</div>` : vacio('Sin servicios disponibles.');
 }
 
 function abrirPortal() {
@@ -219,7 +225,6 @@ const volverDelPortal = () => {
   } else mostrarOpcionesAcceso();
 };
 $('portal-volver').onclick = volverDelPortal;
-$('portal-volver-contenido').onclick = volverDelPortal;
 
 /* ---------- búsqueda rápida (Ctrl K) ---------- */
 async function buscarRapido() {

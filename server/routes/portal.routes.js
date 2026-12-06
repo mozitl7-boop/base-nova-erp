@@ -6,11 +6,15 @@ const router = express.Router();
 router.get('/', async (req, res, next) => {
   try {
     const [proyectos, servicios] = await Promise.all([
-      query(`SELECT c.nombre_negocio AS cliente, COALESCE(p.nombre, c.nombre_negocio) AS proyecto, p.precio
+      query(`SELECT c.nombre_negocio AS cliente, COALESCE(p.nombre, c.nombre_negocio) AS proyecto,
+          p.fecha_entrega_estimada, p.precio,
+          COALESCE((SELECT array_agg(DISTINCT s.nombre ORDER BY s.nombre)
+            FROM proyecto_servicios ps JOIN servicios s ON s.id=ps.servicio_id
+            WHERE ps.proyecto_id=p.id), ARRAY[]::text[]) AS servicios
         FROM proyectos p JOIN clientes c ON c.id=p.cliente_id
         WHERE p.estado = 'entregado'
         ORDER BY p.id DESC`),
-      query(`SELECT nombre AS servicio, precio_base AS precio
+      query(`SELECT nombre AS servicio, descripcion, precio_base AS precio
         FROM servicios WHERE estado='activo' ORDER BY lower(nombre)`),
     ]);
     res.set('Cache-Control', 'no-store');

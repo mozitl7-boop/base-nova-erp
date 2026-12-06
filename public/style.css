@@ -64,8 +64,25 @@ input:focus,select:focus,textarea:focus{border-color:var(--nova);outline:2px sol
 .portal-resultados{max-width:1120px;margin:0 auto;padding:34px 22px 64px}
 .portal-titulo{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--linea);padding-bottom:18px}
 .portal-titulo h1{margin:6px 0 0}
+.portal-intro{margin:18px 0;color:var(--suave);font-size:15px}
+.portal-resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);margin-top:20px}
+.portal-resumen div{padding:14px 18px 14px 0}
+.portal-resumen small{display:block;color:var(--suave)}
+.portal-resumen b{display:block;font:700 26px/1.2 var(--titulos);color:var(--medianoche)}
 .portal-resultados section{margin-top:28px}
 .portal-resultados h2{margin-bottom:12px}
+.portal-proyectos-grid,.portal-servicios-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.portal-proyecto,.portal-servicio{background:var(--blanco);border:1px solid var(--linea);border-radius:8px;padding:18px}
+.portal-meta{display:flex;justify-content:space-between;gap:10px;color:var(--suave);font-size:11px}
+.portal-meta span{text-transform:uppercase;font-weight:700;color:var(--nova-osc)}
+.portal-proyecto h3,.portal-servicio h3{margin-top:12px;font-size:18px}
+.portal-cliente{color:var(--suave);margin-top:4px}
+.portal-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.portal-tags span{padding:3px 8px;background:var(--nova-claro);color:var(--nova-osc);font-size:12px;border-radius:4px}
+.portal-precio{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:1px solid var(--linea);margin-top:16px;padding-top:12px}
+.portal-precio span{color:var(--suave);font-size:12px}.portal-precio b,.portal-servicio>b{font:700 22px var(--titulos);color:var(--tinta)}
+.portal-servicio{display:flex;flex-direction:column;align-items:flex-start;min-height:180px}
+.portal-servicio p{color:var(--suave);margin:10px 0 18px;flex:1}
 
 /* ---- armazón ---- */
 .app{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}
@@ -219,5 +236,6 @@ dialog::backdrop{background:rgba(8,16,30,.62)}
   .login-geometria{right:-170px;bottom:-230px}.tarjeta-login{margin:18px auto;width:calc(100% - 32px)}
   .portal-nav{padding:12px 16px}.portal-resultados{padding:24px 16px 48px}
   .portal-titulo{align-items:flex-start;flex-direction:column}.portal-titulo h1{font-size:25px}
+  .portal-meta{align-items:flex-start;flex-direction:column;gap:2px}
 }
 @media(prefers-reduced-motion:no-preference){.proyecto,.btn{transition:box-shadow .15s,border-color .15s,background .15s}}

@@ -34,7 +34,7 @@ El catálogo inicial (9 servicios, incluido el de barbería) se carga solo la pr
 
 ## Consulta externa
 
-La vista externa es pública en el mismo dominio: `/?consulta=1`. Muestra nombre del negocio, proyecto y precio únicamente para proyectos entregados, además de los servicios activos y sus precios. No devuelve teléfonos, correos, direcciones, notas, tareas ni cobros. Publica nombres de clientes solo con su autorización.
+La vista externa es pública en el mismo dominio: `/?consulta=1`. Muestra nombre del negocio, proyecto, servicios incluidos, fecha de entrega y precio únicamente para proyectos entregados, además de las descripciones y precios de servicios activos. No devuelve teléfonos, correos, direcciones, notas, tareas ni cobros. Publica nombres de clientes solo con su autorización.
 
 ## Proyecto barbería
 
