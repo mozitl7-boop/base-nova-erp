@@ -2,59 +2,60 @@
 // en la pantalla Servicios. Cada tarea: [día (0 = fecha de inicio), nombre, detalle]
 const DEFAULTS = [
   {
-    nombre: 'Página web informativa', precio: 1800, dias: 10,
-    descripcion: 'Sitio adaptable para presentar un negocio, sus servicios o productos y sus datos de contacto.',
+    nombre: 'Página web informativa', precio: 900, dias: 7,
+    descripcion: 'Página sencilla para presentar un negocio, información básica y datos de contacto.',
     tareas: [
-      [0, 'Definir alcance y reunir contenido', 'Acordar objetivo, secciones, identidad visual y datos de contacto.'],
-      [2, 'Diseñar la estructura del sitio', 'Preparar navegación y presentación para celular y computadora.'],
-      [5, 'Construir y cargar el contenido', 'Agregar textos, imágenes y enlaces aprobados.'],
-      [8, 'Revisar y corregir', 'Validar contenido, navegación y visualización con el cliente.'],
-      [9, 'Publicar y entregar', 'Compartir accesos y explicar cómo solicitar cambios.'],
+      [0, 'Reunir información y contenido', 'Definir secciones, textos, imágenes y medios de contacto.'],
+      [2, 'Preparar el diseño y la página', 'Usar una estructura sencilla adaptable a celular.'],
+      [5, 'Revisar contenido y funcionamiento', 'Validar la información y corregir detalles básicos.'],
+      [6, 'Publicar y entregar', 'Compartir el enlace y accesos acordados.'],
     ],
   },
   {
-    nombre: 'Catálogo digital', precio: 1200, dias: 7,
-    descripcion: 'Catálogo en línea para organizar productos o servicios con información, precios e imágenes.',
+    nombre: 'Catálogo digital', precio: 650, dias: 5,
+    descripcion: 'Catálogo sencillo de productos o servicios, con precios y enlace o código QR.',
     tareas: [
-      [0, 'Reunir productos o servicios', 'Solicitar nombres, categorías, descripciones, precios e imágenes.'],
-      [2, 'Organizar y cargar el catálogo', 'Definir categorías y presentar la información con claridad.'],
-      [4, 'Revisar con el cliente', 'Confirmar datos, enlaces y visualización en celular.'],
-      [6, 'Publicar y entregar', 'Compartir el enlace y, si se requiere, un código QR.'],
+      [0, 'Recibir productos, precios e imágenes', ''],
+      [2, 'Organizar y publicar el catálogo', 'Incluir enlace o QR; no incluye pagos ni inventario.'],
+      [3, 'Revisar la información', ''],
+      [4, 'Entregar el enlace y el QR', ''],
     ],
   },
   {
-    nombre: 'Gestión de datos', precio: 2200, dias: 10, descripcion: 'Estructura para registrar, consultar y mantener información del negocio.',
-    tareas: [[0, 'Levantar requerimientos', 'Identificar información, usuarios y consultas necesarias.'], [2, 'Diseñar la estructura de datos', 'Definir campos, relaciones y reglas de acceso.'],
-      [5, 'Configurar y cargar datos de prueba', ''], [8, 'Probar consultas y correcciones', ''], [9, 'Entregar y capacitar', '']],
+    nombre: 'Gestión de datos', precio: 1200, dias: 7, descripcion: 'Registro sencillo de clientes, citas, productos u otra información del negocio.',
+    tareas: [[0, 'Definir los datos que se registrarán', ''], [2, 'Preparar la estructura y cargar datos', ''],
+      [5, 'Probar consultas y corregir detalles', ''], [6, 'Entregar y explicar su uso', '']],
   },
   {
-    nombre: 'Automatización de procesos', precio: 2500, dias: 15, descripcion: 'Mejora de tareas repetitivas mediante flujos y herramientas digitales.',
-    tareas: [[0, 'Revisar el proceso actual', 'Acordar alcance, responsables y resultados esperados.'], [4, 'Documentar pasos y excepciones', ''], [8, 'Diseñar el flujo propuesto', ''],
-      [12, 'Configurar y probar', 'Validar con ejemplos representativos.'], [14, 'Capacitar y entregar', '']],
+    nombre: 'Sistema de gestión a medida', precio: 3000, dias: 15, descripcion: 'Sistema pequeño con funciones acordadas para organizar operaciones del negocio.',
+    tareas: [[0, 'Definir alcance y funciones esenciales', ''], [3, 'Configurar o desarrollar el sistema', ''],
+      [11, 'Probar con datos de ejemplo', ''], [14, 'Entregar y capacitar', '']],
   },
   {
-    nombre: 'Sistema de gestión a medida', precio: 4500, dias: 25, descripcion: 'Herramienta con módulos definidos según los procesos y necesidades del cliente.',
-    tareas: [[0, 'Definir requerimientos y alcance', ''], [5, 'Diseñar módulos y flujos', ''], [14, 'Implementar funciones acordadas', ''], [19, 'Probar con el cliente', ''],
-      [22, 'Aplicar ajustes y preparar datos', ''], [24, 'Entregar y capacitar', '']],
-  },
-  {
-    nombre: 'Capacitación', precio: 350, dias: 1, descripcion: 'Sesión práctica para usar una herramienta o proceso digital.',
+    nombre: 'Capacitación', precio: 300, dias: 1, descripcion: 'Sesión práctica sobre una herramienta o proceso digital.',
     tareas: [[0, 'Preparar e impartir la sesión', 'Entregar una guía breve y resolver dudas de uso.']],
   },
   {
-    nombre: 'Soporte y mantenimiento', precio: 450, dias: 30, descripcion: 'Mantenimiento básico y atención acordada',
-    tareas: [[0, 'Revisión inicial del sistema', ''], [14, 'Revisión de mitad de mes', ''], [29, 'Reporte mensual al cliente', '']],
+    nombre: 'Soporte y mantenimiento', precio: 350, dias: 30, descripcion: 'Dos revisiones básicas durante el mes; cambios mayores se cotizan aparte.',
+    tareas: [[0, 'Revisión inicial y registro de pendientes', ''], [14, 'Seguimiento y cierre del periodo', '']],
   },
 ];
 
 const LEGACY_NAMES = [
   'Sitio web para barbería', 'Menú digital con QR', 'Página web inicial', 'Base de datos sencilla',
-  'Catálogo', 'Digitalización de procesos', 'Sistema administrativo básico', 'BASE PyME', 'Básico',
-  'Capacitación y entrega de proyecto', 'Catálogo digital de productos',
+  'Catálogo', 'Digitalización de procesos', 'Automatización de procesos', 'Sistema administrativo básico',
+  'Sistema de gestión básico', 'BASE PyME', 'Básico', 'Capacitación y entrega de proyecto',
+  'Catálogo digital de productos', 'Diseño de identidad visual y logotipo', 'Gestión',
+  'Panel de administración de inventario y ventas',
 ];
 
-// Idempotente: agrega lo que falte y completa el plan de tareas de servicios antiguos que no lo tengan.
-// Nunca modifica precios ni textos que ya se hayan editado.
+const PRICE_REDUCTIONS = [
+  ['Página web informativa', 1800, 900], ['Catálogo digital', 1200, 650],
+  ['Gestión de datos', 2200, 1200], ['Sistema de gestión a medida', 4500, 3000],
+  ['Capacitación', 350, 300], ['Soporte y mantenimiento', 450, 350],
+];
+
+// Idempotente: agrega lo que falte y archiva los paquetes sustituidos sin borrar su historial.
 async function sembrarCatalogo(c) {
   await c.query("SELECT pg_advisory_xact_lock(hashtext('catalogo_servicios'))");
   for (const s of DEFAULTS) {
@@ -66,6 +67,10 @@ async function sembrarCatalogo(c) {
     } else if (!existente.tareas) {
       await c.query('UPDATE servicios SET dias=$1, tareas=$2::jsonb WHERE id=$3', [s.dias, JSON.stringify(s.tareas), existente.id]);
     }
+  }
+  for (const [nombre, precioAnterior, precioNuevo] of PRICE_REDUCTIONS) {
+    await c.query('UPDATE servicios SET precio_base=$1 WHERE lower(nombre)=lower($2) AND precio_base=$3',
+      [precioNuevo, nombre, precioAnterior]);
   }
   await c.query('UPDATE servicios SET estado=$1 WHERE lower(nombre)=ANY($2::text[]) AND estado<>$1',
     ['inactivo', LEGACY_NAMES.map(nombre => nombre.toLowerCase())]);

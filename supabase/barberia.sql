@@ -16,8 +16,8 @@ BEGIN
   SELECT id INTO v_servicio FROM servicios WHERE lower(nombre) = lower('Página web informativa') ORDER BY id LIMIT 1;
   IF v_servicio IS NULL THEN
     INSERT INTO servicios (nombre, descripcion, precio_base, duracion_estimada, dias, tareas)
-    VALUES ('Página web informativa', 'Sitio adaptable para presentar un negocio, sus servicios o productos y sus datos de contacto.', 1800, '10 días', 10,
-      '[[0, "Definir alcance y reunir contenido", "Acordar objetivo, secciones, identidad visual y datos de contacto."], [2, "Diseñar la estructura del sitio", "Preparar navegación y presentación para celular y computadora."], [5, "Construir y cargar el contenido", "Agregar textos, imágenes y enlaces aprobados."], [8, "Revisar y corregir", "Validar contenido, navegación y visualización con el cliente."], [9, "Publicar y entregar", "Compartir accesos y explicar cómo solicitar cambios."]]'::jsonb)
+    VALUES ('Página web informativa', 'Página sencilla para presentar un negocio, información básica y datos de contacto.', 900, '7 días', 7,
+      '[[0, "Reunir información y contenido", "Definir secciones, textos, imágenes y medios de contacto."], [2, "Preparar el diseño y la página", "Usar una estructura sencilla adaptable a celular."], [5, "Revisar contenido y funcionamiento", "Validar la información y corregir detalles básicos."], [6, "Publicar y entregar", "Compartir el enlace y accesos acordados."]]'::jsonb)
     RETURNING id INTO v_servicio;
   END IF;
   UPDATE servicios SET estado = 'inactivo' WHERE lower(nombre) = lower('Sitio web para barbería') AND id <> v_servicio;
