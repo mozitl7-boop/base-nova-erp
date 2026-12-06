@@ -13,16 +13,17 @@ BEGIN
   IF v_usuario IS NULL THEN RAISE EXCEPTION 'No hay usuarios activos'; END IF;
 
   -- Servicio del catálogo (el mismo que ofrece la pantalla Servicios).
-  SELECT id INTO v_servicio FROM servicios WHERE lower(nombre) = lower('Sitio web para barbería') ORDER BY id LIMIT 1;
+  SELECT id INTO v_servicio FROM servicios WHERE lower(nombre) = lower('Página web informativa') ORDER BY id LIMIT 1;
   IF v_servicio IS NULL THEN
     INSERT INTO servicios (nombre, descripcion, precio_base, duracion_estimada, dias, tareas)
-    VALUES ('Sitio web para barbería', 'Sitio con servicios, precios, horario, ubicación, solicitud de cita por WhatsApp y código QR.', 1800, '7 días', 7,
-      '[[0, "Reunión inicial con la barbería", "Confirmar nombre, servicios, precios, horarios, barberos, WhatsApp, dirección y fotos. Acordar precio y cobrar anticipo."], [1, "Definir estructura y estilo del sitio", "Colores, logotipo y secciones."], [1, "Cargar servicios, precios y duración", "Editar sitios/barberia/public/config.js."], [2, "Cargar barberos y horarios de atención", "Incluir días de descanso."], [3, "Configurar solicitud de cita por WhatsApp", "Enviar un mensaje de prueba al número real."], [4, "Agregar ubicación, redes y fotografías", "Usar solo fotos autorizadas por el negocio."], [5, "Probar en celular y computadora", "Corregir textos, precios y horarios."], [5, "Publicar y generar código QR", "Probar el QR impreso y en pantalla."], [6, "Entregar, capacitar y cobrar saldo", "Antes de entregar, poner borrador: false en config.js."]]'::jsonb)
+    VALUES ('Página web informativa', 'Sitio adaptable para presentar un negocio, sus servicios o productos y sus datos de contacto.', 1800, '10 días', 10,
+      '[[0, "Definir alcance y reunir contenido", "Acordar objetivo, secciones, identidad visual y datos de contacto."], [2, "Diseñar la estructura del sitio", "Preparar navegación y presentación para celular y computadora."], [5, "Construir y cargar el contenido", "Agregar textos, imágenes y enlaces aprobados."], [8, "Revisar y corregir", "Validar contenido, navegación y visualización con el cliente."], [9, "Publicar y entregar", "Compartir accesos y explicar cómo solicitar cambios."]]'::jsonb)
     RETURNING id INTO v_servicio;
   END IF;
+  UPDATE servicios SET estado = 'inactivo' WHERE lower(nombre) = lower('Sitio web para barbería') AND id <> v_servicio;
 
   -- Si ya existe el proyecto de una carga anterior, solo se ponen al día nombre, notas y servicio.
-  SELECT id INTO v_proyecto FROM proyectos WHERE plantilla IN ('barberia', v_servicio::text) ORDER BY id LIMIT 1;
+  SELECT id INTO v_proyecto FROM proyectos WHERE nombre = 'ADL Barbería' OR plantilla IN ('barberia', v_servicio::text) ORDER BY id LIMIT 1;
   IF v_proyecto IS NOT NULL THEN
     UPDATE clientes c SET nombre_negocio = 'ADL Barbería' FROM proyectos p
       WHERE p.id = v_proyecto AND p.cliente_id = c.id AND c.nombre_negocio IN ('Barbería (nombre por confirmar)', 'Barbería La Navaja');
@@ -40,6 +41,10 @@ Se da por terminado cuando la página se ve bien en el celular, el dueño aprueb
 Pendiente: sustituir los datos de muestra por los reales.'
       WHERE id = v_proyecto AND (notas IS NULL OR notas LIKE 'PLANEACIÓN DEL PROYECTO%' OR notas LIKE 'La barbería necesita%');
     DELETE FROM archivos_proyecto WHERE proyecto_id = v_proyecto AND url_o_ruta = '/barberia/';
+    UPDATE proyecto_servicios ps SET servicio_id = v_servicio
+      FROM servicios s
+      WHERE ps.proyecto_id = v_proyecto AND ps.servicio_id = s.id AND lower(s.nombre) = lower('Sitio web para barbería')
+        AND NOT EXISTS (SELECT 1 FROM proyecto_servicios actual WHERE actual.proyecto_id = v_proyecto AND actual.servicio_id = v_servicio);
     IF NOT EXISTS (SELECT 1 FROM proyecto_servicios WHERE proyecto_id = v_proyecto AND servicio_id = v_servicio) THEN
       INSERT INTO proyecto_servicios (proyecto_id, servicio_id, cantidad, precio, estado) VALUES (v_proyecto, v_servicio, 1, 1800, 'completado');
     END IF;

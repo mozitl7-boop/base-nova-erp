@@ -321,13 +321,15 @@ const VISTAS = {
     const ss = await api('GET', '/servicios');
     return () => {
       const activos = ss.filter(s => s.estado === 'activo');
+      const archivados = ss.filter(s => s.estado !== 'activo');
+      const tarjeta = s => `<article class="servicio ${s.estado}"><div class="fila entre"><h3>${esc(s.nombre)}</h3>${s.estado === 'activo' ? '' : '<span class="estado">Inactivo</span>'}</div>
+        <div class="precio">${MXN(s.precio_base)}</div><p>${esc(s.descripcion || 'Sin descripción')}</p>
+        <div class="datos"><span>${s.dias} ${s.dias === 1 ? 'día' : 'días'}</span><span>${s.tareas.length} tareas</span><span>${s.contrataciones} contratos</span></div>
+        <div class="fila">${s.estado === 'activo' ? `<button class="btn mini primario" data-usar="${s.id}">Usar en proyecto</button>` : `<button class="btn mini" data-activar="${s.id}">Activar</button>`}<button class="btn mini" data-editar="${s.id}">Editar</button><button class="btn mini" data-copiar="${s.id}">Duplicar</button></div></article>`;
       cabecera({ titulo: 'Servicios y paquetes', sub: 'Cada uno trae su precio, duración y plan de tareas. Al contratarlo, el proyecto se arma solo.',
         acciones: '<button class="btn primario" id="nuevo-servicio">+ Nuevo servicio o paquete</button>',
         metricas: [['Activos', activos.length], ['Contratados', ss.reduce((a, s) => a + s.contrataciones, 0)], ['Precio promedio', MXN(activos.length ? activos.reduce((a, s) => a + s.precio_base, 0) / activos.length : 0)]] });
-      $('vista').innerHTML = `<div class="servicios">${ss.map(s => `<article class="servicio ${s.estado}"><div class="fila entre"><h3>${esc(s.nombre)}</h3>${s.estado === 'activo' ? '' : '<span class="estado">Inactivo</span>'}</div>
-        <div class="precio">${MXN(s.precio_base)}</div><p>${esc(s.descripcion || 'Sin descripción')}</p>
-        <div class="datos"><span>${s.dias} ${s.dias === 1 ? 'día' : 'días'}</span><span>${s.tareas.length} tareas</span><span>${s.contrataciones} contratos</span></div>
-        <div class="fila">${s.estado === 'activo' ? `<button class="btn mini primario" data-usar="${s.id}">Usar en proyecto</button>` : `<button class="btn mini" data-activar="${s.id}">Activar</button>`}<button class="btn mini" data-editar="${s.id}">Editar</button><button class="btn mini" data-copiar="${s.id}">Duplicar</button></div></article>`).join('')}</div>${ss.length ? '' : vacio('Aún no hay servicios.')}`;
+      $('vista').innerHTML = `${activos.length ? `<div class="servicios">${activos.map(tarjeta).join('')}</div>` : vacio('Aún no hay servicios activos.')}${archivados.length ? `<details class="servicios-archivados"><summary>Archivados (${archivados.length})</summary><div class="servicios">${archivados.map(tarjeta).join('')}</div></details>` : ''}`;
       clic('[data-usar]', b => altaProyecto([Number(b.dataset.usar)]));
       clic('[data-activar]', async b => { await api('PUT', '/servicios/' + b.dataset.activar, { estado: 'activo' }); recargar(); });
       clic('[data-editar]', b => editorServicio(ss.find(s => s.id == b.dataset.editar)));
