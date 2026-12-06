@@ -1,6 +1,6 @@
 const express = require('express');
 const { query, withTransaction } = require('../db');
-const { avance, registrar, url, texto, fechaValida, id, opcion } = require('../gestion');
+const { avance, registrar, url, texto, numero, fechaValida, id, opcion } = require('../gestion');
 const router = express.Router();
 const TIPO_SIMULACION_OPERATIVA = 'antojos_operativa';
 let simulacionSchemaPromise;
@@ -96,6 +96,81 @@ function construirDatosSimulados(cliente) {
   };
 }
 
+async function asegurarRegistrosCRM(c, usuarioId) {
+  const nombre = 'Los Antojos del Patrón';
+  const telefono = '+52 222 105 0793';
+  let prospecto = (await c.query('SELECT * FROM prospectos WHERE lower(nombre_negocio)=lower($1) ORDER BY id LIMIT 1 FOR UPDATE', [nombre])).rows[0];
+  if (!prospecto) {
+    prospecto = (await c.query(`INSERT INTO prospectos(nombre_negocio,telefono,tipo_negocio,necesidad_detectada,estado,notas,responsable_id)
+      VALUES ($1,$2,'Restaurante',$3,'nuevo',$4,$5) RETURNING *`, [nombre, telefono, 'Menú digital con catálogo, precios, disponibilidad, promoción, ubicación, WhatsApp y código QR.', 'Contacto, correo y dirección por confirmar.', usuarioId])).rows[0];
+    await registrar(c, usuarioId, 'prospectos', 'crear', prospecto.id, 'Prospecto Los Antojos del Patrón registrado');
+  }
+
+  let cliente = (await c.query('SELECT * FROM clientes WHERE lower(nombre_negocio)=lower($1) ORDER BY id LIMIT 1 FOR UPDATE', [nombre])).rows[0];
+  if (!cliente) {
+    cliente = (await c.query(`INSERT INTO clientes(prospecto_origen_id,nombre_negocio,telefono,tipo_negocio,estado)
+      VALUES ($1,$2,$3,'Restaurante','activo') RETURNING *`, [prospecto.id, nombre, telefono])).rows[0];
+    await registrar(c, usuarioId, 'clientes', 'crear', cliente.id, 'Cliente Los Antojos del Patrón registrado');
+  }
+
+  let diagnostico = (await c.query('SELECT id FROM diagnosticos WHERE prospecto_id=$1 OR cliente_id=$2 ORDER BY id LIMIT 1', [prospecto.id, cliente.id])).rows[0];
+  if (!diagnostico) {
+    const r = (await c.query(`INSERT INTO diagnosticos(prospecto_id,cliente_id,presencia,gestion,datos,seguridad,capacitacion,presupuesto,objetivo,recomendacion,creado_por)
+      VALUES ($1,$2,0,0,0,0,0,0,$3,$4,$5) RETURNING id`, [prospecto.id, cliente.id, 'Pendiente de sesión con el negocio; los niveles no se han evaluado.', 'Agendar diagnóstico y confirmar prioridades, presupuesto y necesidades del negocio.', usuarioId])).rows[0];
+    diagnostico = r;
+    await registrar(c, usuarioId, 'diagnosticos', 'crear', r.id, 'Diagnóstico inicial pendiente de evaluación');
+  }
+
+  let seguimiento = (await c.query("SELECT id FROM seguimientos WHERE prospecto_id=$1 AND resultado LIKE 'Contacto inicial pendiente:%' ORDER BY id LIMIT 1", [prospecto.id])).rows[0];
+  if (!seguimiento) {
+    const r = (await c.query(`INSERT INTO seguimientos(prospecto_id,fecha,canal,resultado,creado_por)
+      VALUES ($1,CURRENT_DATE,'otro',$2,$3) RETURNING id`, [prospecto.id, 'Contacto inicial pendiente: confirmar menú, responsable y fechas con el negocio.', usuarioId])).rows[0];
+    seguimiento = r;
+    await registrar(c, usuarioId, 'seguimientos', 'crear', r.id, 'Seguimiento inicial pendiente de contacto');
+  }
+
+  let servicio = (await c.query("SELECT id FROM servicios WHERE lower(nombre)=lower('Catálogo') ORDER BY id LIMIT 1 FOR UPDATE")).rows[0];
+  if (!servicio) {
+    servicio = (await c.query(`INSERT INTO servicios(nombre,descripcion,precio_base,duracion_estimada,estado)
+      VALUES ('Catálogo','Página web propia con catálogo digital, datos de contacto y ubicación.',1800,'2-3 semanas','activo') RETURNING id`)).rows[0];
+  } else {
+    await c.query("UPDATE servicios SET precio_base=1800,estado='activo' WHERE id=$1", [servicio.id]);
+  }
+
+  const notaCotizacion = 'Proyecto de menú digital Los Antojos del Patrón';
+  let cotizacion = (await c.query("SELECT * FROM cotizaciones WHERE cliente_id=$1 AND observaciones=$2 AND estado='borrador' ORDER BY id DESC LIMIT 1 FOR UPDATE", [cliente.id, notaCotizacion])).rows[0];
+  if (!cotizacion) {
+    cotizacion = (await c.query(`INSERT INTO cotizaciones(cliente_id,fecha,estado,descuento,observaciones,total,creado_por,costo_estimado)
+      VALUES ($1,CURRENT_DATE,'borrador',0,$2,1800,$3,0) RETURNING *`, [cliente.id, notaCotizacion, usuarioId])).rows[0];
+    await registrar(c, usuarioId, 'cotizaciones', 'crear', cotizacion.id, 'Cotización Catálogo por MXN 1,800 preparada');
+  } else {
+    cotizacion = (await c.query('UPDATE cotizaciones SET total=1800,descuento=0,costo_estimado=0 WHERE id=$1 RETURNING *', [cotizacion.id])).rows[0];
+    await c.query('DELETE FROM cotizacion_detalle WHERE cotizacion_id=$1', [cotizacion.id]);
+  }
+  await c.query('INSERT INTO cotizacion_detalle(cotizacion_id,servicio_id,cantidad,precio_unitario,subtotal) VALUES ($1,$2,1,1800,1800)', [cotizacion.id, servicio.id]);
+
+  let proyecto = (await c.query('SELECT * FROM proyectos WHERE cotizacion_id=$1 ORDER BY id LIMIT 1 FOR UPDATE', [cotizacion.id])).rows[0];
+  if (!proyecto) {
+    proyecto = (await c.query(`INSERT INTO proyectos(cliente_id,cotizacion_id,fecha_inicio,estado,responsable_id,notas)
+      VALUES ($1,$2,CURRENT_DATE,'planeacion',$3,'Proyecto de menú digital Los Antojos del Patrón') RETURNING *`, [cliente.id, cotizacion.id, usuarioId])).rows[0];
+    await registrar(c, usuarioId, 'proyectos', 'crear', proyecto.id, 'Proyecto Los Antojos del Patrón creado');
+  }
+  const linea = (await c.query('SELECT id FROM proyecto_servicios WHERE proyecto_id=$1 AND servicio_id=$2 LIMIT 1', [proyecto.id, servicio.id])).rows[0];
+  if (!linea) await c.query("INSERT INTO proyecto_servicios(proyecto_id,servicio_id,cantidad,precio,estado) VALUES ($1,$2,1,1800,'pendiente')", [proyecto.id, servicio.id]);
+
+  await c.query("DELETE FROM tareas WHERE proyecto_id=$1 AND nombre LIKE 'SIMULACIÓN ·%'", [proyecto.id]);
+  const existentes = (await c.query('SELECT nombre FROM tareas WHERE proyecto_id=$1', [proyecto.id])).rows;
+  const nombres = new Set(existentes.map(t => t.nombre));
+  let tareasCreadas = 0;
+  for (const [tarea, descripcion, peso] of PLAN_MENU_DIGITAL) {
+    if (nombres.has(tarea)) continue;
+    await c.query("INSERT INTO tareas(nombre,descripcion,proyecto_id,responsable_id,prioridad,estado,peso) VALUES ($1,$2,$3,$4,'media','pendiente',$5)", [tarea, descripcion || null, proyecto.id, usuarioId, peso]);
+    tareasCreadas++;
+  }
+  const tareas = (await c.query('SELECT nombre,estado,peso FROM tareas WHERE proyecto_id=$1', [proyecto.id])).rows;
+  return { prospecto, cliente, diagnostico, seguimiento, cotizacion, proyecto, servicio, tareas, tareasCreadas };
+}
+
 function conservarAvance(nuevos, anteriores = []) {
   const estados = new Map(anteriores.map(actividad => [actividad.nombre, actividad.estado]));
   nuevos.actividades.forEach(actividad => {
@@ -151,11 +226,12 @@ router.put('/simulaciones/operativas/:simulacionId/actividades/:indice', async (
       const simulacionId = id(req.params.simulacionId, true);
       const indice = Number(req.params.indice);
       const estado = opcion(req.body.estado, ['pendiente', 'en_proceso', 'completada'], 'Estado');
-      const simulacion = (await c.query('SELECT datos FROM simulaciones_proyecto WHERE id=$1 FOR UPDATE', [simulacionId])).rows[0];
+      const simulacion = (await c.query('SELECT datos,proyecto_id FROM simulaciones_proyecto WHERE id=$1 FOR UPDATE', [simulacionId])).rows[0];
       if (!simulacion) throw new Error('Proyecto no encontrado');
       const datos = simulacion.datos;
       if (!Number.isInteger(indice) || indice < 0 || indice >= datos.actividades.length) throw new Error('Actividad no encontrada');
       datos.actividades[indice].estado = estado;
+      if (simulacion.proyecto_id) await c.query('UPDATE tareas SET estado=$1 WHERE proyecto_id=$2 AND nombre=$3', [estado, simulacion.proyecto_id, datos.actividades[indice].nombre]);
       const actualizado = (await c.query('UPDATE simulaciones_proyecto SET datos=$1 WHERE id=$2 RETURNING datos', [datos, simulacionId])).rows[0];
       await registrar(c, req.usuario.id, 'proyectos', 'editar', simulacionId, `Actividad actualizada: ${datos.actividades[indice].nombre}`);
       return actualizado;
@@ -164,21 +240,87 @@ router.put('/simulaciones/operativas/:simulacionId/actividades/:indice', async (
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
+function validarInsumo(body) {
+  const cantidad = numero(body.cantidad, 'Existencia', 0);
+  const minimo = numero(body.minimo, 'Mínimo', 0);
+  return {
+    insumo: texto(body.insumo, 'Insumo', 120),
+    cantidad,
+    minimo,
+    unidad: texto(body.unidad, 'Unidad', 30),
+    estado: cantidad === 0 ? 'Agotado' : cantidad <= minimo ? 'Por reponer' : 'Disponible'
+  };
+}
+
+router.post('/simulaciones/operativas/:simulacionId/inventario', async (req, res) => {
+  try {
+    const resultado = await withTransaction(async c => {
+      const simulacionId = id(req.params.simulacionId, true);
+      const escenario = (await c.query('SELECT datos FROM simulaciones_proyecto WHERE id=$1 FOR UPDATE', [simulacionId])).rows[0];
+      if (!escenario) throw new Error('Proyecto no encontrado');
+      const insumo = validarInsumo(req.body);
+      escenario.datos.inventario.push(insumo);
+      const actualizado = (await c.query('UPDATE simulaciones_proyecto SET datos=$1 WHERE id=$2 RETURNING datos', [escenario.datos, simulacionId])).rows[0];
+      await registrar(c, req.usuario.id, 'proyectos', 'inventario', simulacionId, `Insumo ${insumo.insumo} agregado al proyecto`);
+      return actualizado;
+    });
+    res.status(201).json(resultado);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+router.put('/simulaciones/operativas/:simulacionId/inventario/:indice', async (req, res) => {
+  try {
+    const resultado = await withTransaction(async c => {
+      const simulacionId = id(req.params.simulacionId, true);
+      const indice = Number(req.params.indice);
+      const escenario = (await c.query('SELECT datos FROM simulaciones_proyecto WHERE id=$1 FOR UPDATE', [simulacionId])).rows[0];
+      if (!escenario) throw new Error('Proyecto no encontrado');
+      if (!Number.isInteger(indice) || indice < 0 || indice >= escenario.datos.inventario.length) throw new Error('Insumo no encontrado');
+      const insumo = validarInsumo(req.body);
+      escenario.datos.inventario[indice] = insumo;
+      const actualizado = (await c.query('UPDATE simulaciones_proyecto SET datos=$1 WHERE id=$2 RETURNING datos', [escenario.datos, simulacionId])).rows[0];
+      await registrar(c, req.usuario.id, 'proyectos', 'inventario', simulacionId, `Insumo ${insumo.insumo} actualizado`);
+      return actualizado;
+    });
+    res.json(resultado);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+router.delete('/simulaciones/operativas/:simulacionId/inventario/:indice', async (req, res) => {
+  try {
+    await withTransaction(async c => {
+      const simulacionId = id(req.params.simulacionId, true);
+      const indice = Number(req.params.indice);
+      const escenario = (await c.query('SELECT datos FROM simulaciones_proyecto WHERE id=$1 FOR UPDATE', [simulacionId])).rows[0];
+      if (!escenario) throw new Error('Proyecto no encontrado');
+      if (!Number.isInteger(indice) || indice < 0 || indice >= escenario.datos.inventario.length) throw new Error('Insumo no encontrado');
+      const [insumo] = escenario.datos.inventario.splice(indice, 1);
+      await c.query('UPDATE simulaciones_proyecto SET datos=$1 WHERE id=$2', [escenario.datos, simulacionId]);
+      await registrar(c, req.usuario.id, 'proyectos', 'inventario', simulacionId, `Insumo ${insumo.insumo} eliminado del proyecto`);
+    });
+    res.status(204).end();
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 router.post('/simulacion-antojos', async (req, res) => {
   try {
     await asegurarTablaSimulaciones();
     const resultado = await withTransaction(async c => {
-      const existente = (await c.query('SELECT id, datos, creado_en FROM simulaciones_proyecto WHERE proyecto_id IS NULL AND tipo=$1', [TIPO_SIMULACION_OPERATIVA])).rows[0];
-      const datos = conservarAvance(construirDatosSimulados(null), existente?.datos?.actividades);
+      const registros = await asegurarRegistrosCRM(c, req.usuario.id);
+      const existente = (await c.query("SELECT id,proyecto_id,datos,creado_en FROM simulaciones_proyecto WHERE tipo=$1 AND datos #>> '{cliente,nombre_negocio}'=$2 ORDER BY id LIMIT 1 FOR UPDATE", [TIPO_SIMULACION_OPERATIVA, 'Los Antojos del Patrón'])).rows[0];
+      const datos = conservarAvance(construirDatosSimulados(registros.cliente), existente?.datos?.actividades);
+      datos.crm = { prospecto_id: registros.prospecto.id, cliente_id: registros.cliente.id, diagnostico_id: registros.diagnostico.id, seguimiento_id: registros.seguimiento.id, cotizacion_id: registros.cotizacion.id, proyecto_id: registros.proyecto.id, servicio_id: registros.servicio.id };
+      const tareasPorNombre = new Map(registros.tareas.map(t => [t.nombre, t]));
+      datos.actividades.forEach(actividad => { if (tareasPorNombre.has(actividad.nombre)) actividad.estado = tareasPorNombre.get(actividad.nombre).estado; });
       if (existente) {
-        const actualizado = (await c.query('UPDATE simulaciones_proyecto SET datos=$1,creado_por=$2,creado_en=now() WHERE id=$3 RETURNING id,proyecto_id,datos,creado_en', [datos, req.usuario.id, existente.id])).rows[0];
-        await registrar(c, req.usuario.id, 'proyectos', 'editar', existente.id, 'Datos y precio del proyecto actualizados');
-        return { ...actualizado, creado: false, actualizado: true, tareas_creadas: 0 };
+        const actualizado = (await c.query('UPDATE simulaciones_proyecto SET proyecto_id=$1,datos=$2,creado_por=$3,creado_en=now() WHERE id=$4 RETURNING id,proyecto_id,datos,creado_en', [registros.proyecto.id, datos, req.usuario.id, existente.id])).rows[0];
+        await registrar(c, req.usuario.id, 'proyectos', 'editar', registros.proyecto.id, 'Proyecto, CRM y cotización actualizados');
+        return { ...actualizado, creado: false, actualizado: true, tareas_creadas: registros.tareasCreadas };
       }
       const creado = (await c.query(`INSERT INTO simulaciones_proyecto(proyecto_id,tipo,datos,creado_por)
-        VALUES (NULL,$1,$2,$3) RETURNING id,proyecto_id,datos,creado_en`, [TIPO_SIMULACION_OPERATIVA, datos, req.usuario.id])).rows[0];
-      await registrar(c, req.usuario.id, 'proyectos', 'crear', null, 'Datos de proyecto de Los Antojos del Patrón generados');
-      return { ...creado, creado: true, tareas_creadas: datos.actividades.length };
+        VALUES ($1,$2,$3,$4) RETURNING id,proyecto_id,datos,creado_en`, [registros.proyecto.id, TIPO_SIMULACION_OPERATIVA, datos, req.usuario.id])).rows[0];
+      await registrar(c, req.usuario.id, 'proyectos', 'crear', registros.proyecto.id, 'Proyecto, CRM y cotización de Los Antojos del Patrón registrados');
+      return { ...creado, creado: true, tareas_creadas: registros.tareasCreadas };
     });
     res.status(resultado.creado ? 201 : 200).json(resultado);
   } catch (err) { res.status(400).json({ error: err.message }); }
