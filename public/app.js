@@ -162,7 +162,7 @@ function mostrarOpcionesAcceso() {
 function mostrarLoginInterno() {
   $('opciones-acceso').classList.add('oculto');
   $('form-login').classList.remove('oculto');
-  $('form-login input').focus();
+  document.querySelector('#form-login input')?.focus();
 }
 
 function entrar() {
